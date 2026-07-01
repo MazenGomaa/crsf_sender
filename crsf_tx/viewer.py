@@ -35,8 +35,7 @@ def find_ffmpeg():
     if found:
         return found
     if sys.platform == "win32":
-        for pattern in (r"D:\drone\*\*\bin\ffmpeg.exe",
-                        r"C:\ffmpeg*\bin\ffmpeg.exe",
+        for pattern in (r"C:\ffmpeg*\bin\ffmpeg.exe",
                         r"C:\Program Files\ffmpeg*\bin\ffmpeg.exe"):
             hits = glob.glob(pattern)
             if hits:

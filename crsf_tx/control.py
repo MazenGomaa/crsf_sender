@@ -298,11 +298,10 @@ def _print_status(state, snap, monitor, sent, errs, elapsed):
     vals = [crsf_to_us(snap[i]) for i in range(8)]
     mon_rid = monitor.get_status()["radio_id_count"]
     link_str = "LINK:ok   " if monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S) else "LINK:STALE"
-    det_str = ""
     sys.stdout.write(
         f"\rR:{vals[0]:4d} P:{vals[1]:4d} T:{vals[2]:4d} Y:{vals[3]:4d}  "
         f"A1:{vals[4]:4d} A2:{vals[5]:4d} A3:{vals[6]:4d} A4:{vals[7]:4d}  "
-        f"{det_str}{link_str} tx={sent}({rate_meas:.0f}/s) err={errs} sync={mon_rid}   ")
+        f"{link_str} tx={sent}({rate_meas:.0f}/s) err={errs} sync={mon_rid}   ")
     sys.stdout.flush()
 
 

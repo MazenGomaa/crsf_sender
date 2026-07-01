@@ -193,6 +193,5 @@ class GamepadPoller:
         finally:
             try:
                 pygame.joystick.quit()
-                pygame.display.quit()
             except Exception:
                 pass

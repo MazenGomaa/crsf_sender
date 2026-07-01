@@ -65,9 +65,13 @@ def main():
 
     if mode == "keyboard":
         input_mode = cli.select_input_mode()
-        viewer_source = cli.select_viewer_source()
+        if config.ENABLE_VIEWER:
+            viewer_source = cli.select_viewer_source()
         has_viewer = viewer_source is not None
-        telemetry_on = cli.select_telemetry(has_viewer)
+        if config.ENABLE_TELEMETRY_OVERLAY:
+            telemetry_on = cli.select_telemetry(has_viewer)
+        else:
+            telemetry_on = False
 
     try:
         if mode == "keyboard" and input_mode == "gamepad":

@@ -17,6 +17,9 @@ Channel value units:
   - "crsf" (172..1811) is the on-the-wire 11-bit value. 992 == center (1500us).
 """
 
+import struct
+import threading
+
 # ---------------------------------------------------------------------------
 # Wire constants
 # ---------------------------------------------------------------------------
@@ -188,7 +191,6 @@ def parse_link_statistics(payload):
     Returns dict with rssi_1, rssi_2, link_quality, snr, tx_power, rf_mode or None."""
     if len(payload) < 10:
         return None
-    import struct
     rssi_1 = -payload[0]           # stored as positive, meaning is negative dBm
     rssi_2 = -payload[1]
     lq = payload[2]
@@ -206,7 +208,6 @@ def parse_battery(payload):
     Returns dict with voltage (V), current (A), remaining (%) or None."""
     if len(payload) < 8:
         return None
-    import struct
     voltage_dv, current_da = struct.unpack_from(">HH", payload, 0)
     remaining = payload[7]
     return {
@@ -221,7 +222,6 @@ def parse_gps(payload):
     Returns dict with lat, lon (deg), alt (m), speed (m/s), sats or None."""
     if len(payload) < 15:
         return None
-    import struct
     lat_raw, lon_raw = struct.unpack_from(">ii", payload, 0)
     speed_cms, _heading, alt_offset, sats = struct.unpack_from(">HHHB", payload, 8)
     return {
@@ -238,7 +238,6 @@ def parse_attitude(payload):
     Returns dict with pitch, roll, yaw in radians or None."""
     if len(payload) < 6:
         return None
-    import struct
     pitch_raw, roll_raw, yaw_raw = struct.unpack_from(">hhh", payload, 0)
     return {
         "pitch": pitch_raw / 10000.0,
@@ -273,8 +272,6 @@ def safe_channels_state():
 # ---------------------------------------------------------------------------
 # Telemetry accumulator
 # ---------------------------------------------------------------------------
-import threading as _threading
-
 class TelemetryData:
     """Thread-safe telemetry accumulator. Updated by LinkMonitor, read by the viewer."""
 
@@ -310,7 +307,7 @@ class TelemetryData:
     }
 
     def __init__(self):
-        self.lock = _threading.Lock()
+        self.lock = threading.Lock()
         for f in self._FIELDS:
             setattr(self, f, None)
 

@@ -9,7 +9,7 @@ import json
 import sys
 import os
 
-from .crsf_protocol import us_to_crsf, CRSF_MID
+from .crsf_protocol import us_to_crsf
 
 # ===========================================================================
 # Connect / handshake

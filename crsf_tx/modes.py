@@ -15,7 +15,6 @@ import serial
 
 from . import config
 from .crsf_protocol import build_rc_frame, crsf_to_us
-from .channel_state import ChannelState
 from .control import (
     make_key_handlers, apply_test_sweep, run_crsf_sender,
 )
