@@ -1,0 +1,96 @@
+"""
+app — the entrypoint that wires the pieces together.
+
+Flow: pick port/baud -> open+reset -> start link monitor -> handshake to learn
+the rate -> pick mode -> run the chosen mode -> on exit, send safe-shutdown
+frames and clean up.
+"""
+
+import sys
+
+import serial
+
+from . import config
+from . import cli
+from .channel_state import ChannelState
+from .serial_link import open_and_reset_esp32, LinkMonitor
+from .control import do_handshake, send_safe_shutdown
+from .modes import run_keyboard, run_test, run_handshake_only, run_gamepad
+
+
+def main():
+    cli.banner()
+
+    _winmm = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            _winmm = ctypes.windll.winmm
+            _winmm.timeBeginPeriod(1)
+        except Exception:
+            pass
+
+    port = cli.select_port()
+    baud = cli.select_baud()
+
+    print(f"\nConnecting to {port} @ {baud} baud...")
+    if config.ENABLE_ESP32_RESET:
+        print(f"Resetting ESP32 (DTR/RTS pulse, {config.RESET_PULSE_MS} ms reset, "
+              f"{config.BOOT_WAIT_S:.1f} s boot wait)...")
+    else:
+        print("ESP32 reset disabled; bringing link up via RC-stream handshake.")
+    try:
+        ser = open_and_reset_esp32(port, baud)
+    except serial.SerialException as e:
+        sys.exit(f"\nCould not open {port}: {e}")
+    print("  Port open.")
+
+    monitor = LinkMonitor(ser)
+    monitor.start()
+
+    negotiated_rate = do_handshake(ser, monitor)
+    run_rate = negotiated_rate if negotiated_rate else config.DEFAULT_RUN_RATE_HZ
+    if negotiated_rate:
+        print(f"\nUsing module-requested rate: {run_rate:.0f} Hz")
+    else:
+        print(f"\nUsing fallback rate: {run_rate:.0f} Hz "
+              f"(module didn't send RADIO_ID; this is fine for many setups)")
+
+    mode = cli.select_mode()
+    state = ChannelState()
+
+    input_mode = "keyboard"
+    viewer_source = None
+    telemetry_on = True
+
+    if mode == "keyboard":
+        input_mode = cli.select_input_mode()
+        viewer_source = cli.select_viewer_source()
+        has_viewer = viewer_source is not None
+        telemetry_on = cli.select_telemetry(has_viewer)
+
+    try:
+        if mode == "keyboard" and input_mode == "gamepad":
+            run_gamepad(ser, state, run_rate, config.THROTTLE_STEP_PER_SEC,
+                        monitor, viewer_source, telemetry_on)
+        elif mode == "keyboard":
+            run_keyboard(ser, state, run_rate, config.THROTTLE_STEP_PER_SEC,
+                         monitor, viewer_source, telemetry_on)
+        elif mode == "test":
+            run_test(ser, state, run_rate, monitor)
+        elif mode == "handshake":
+            run_handshake_only(ser, monitor)
+    finally:
+        monitor.stop()
+        print("\nSending safe shutdown frames...")
+        send_safe_shutdown(ser)
+        try:
+            ser.close()
+        except Exception:
+            pass
+        if _winmm is not None:
+            try:
+                _winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+        print("\nStopped.")
