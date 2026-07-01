@@ -14,7 +14,13 @@ import threading
 
 import serial
 
-from .crsf_protocol import CRSFParser, parse_radio_id, CRSF_FRAMETYPE_RADIO_ID
+from .crsf_protocol import (
+    CRSFParser, parse_radio_id, CRSF_FRAMETYPE_RADIO_ID,
+    CRSF_FRAMETYPE_LINK_STATISTICS, CRSF_FRAMETYPE_BATTERY,
+    CRSF_FRAMETYPE_GPS, CRSF_FRAMETYPE_ATTITUDE, CRSF_FRAMETYPE_FLIGHT_MODE,
+    parse_link_statistics, parse_battery, parse_gps, parse_attitude,
+    parse_flight_mode, TelemetryData,
+)
 from . import config
 
 
@@ -76,6 +82,7 @@ class LinkMonitor:
         self._last_frames_rx = 0
         self._stop = threading.Event()
         self._thread = None
+        self.telemetry = TelemetryData()
 
     def start(self):
         self._thread = threading.Thread(target=self._run, daemon=True, name="LinkMonitor")
@@ -106,6 +113,7 @@ class LinkMonitor:
                         with self.lock:
                             self.last_radio_id = info
                             self.radio_id_count += 1
+                self._dispatch_telemetry(ftype, payload)
 
     def get_status(self):
         """Snapshot of receive stats for the status line and handshake logic."""
@@ -123,3 +131,30 @@ class LinkMonitor:
             if self._last_rx_increase == 0.0:
                 return False
             return (time.monotonic() - self._last_rx_increase) <= timeout_s
+
+    def _dispatch_telemetry(self, ftype, payload):
+        """Route recognized telemetry frame types to their parsers."""
+        if ftype == CRSF_FRAMETYPE_LINK_STATISTICS:
+            parsed = parse_link_statistics(payload)
+            if parsed:
+                self.telemetry.update("link_statistics", parsed)
+        elif ftype == CRSF_FRAMETYPE_BATTERY:
+            parsed = parse_battery(payload)
+            if parsed:
+                self.telemetry.update("battery", parsed)
+        elif ftype == CRSF_FRAMETYPE_GPS:
+            parsed = parse_gps(payload)
+            if parsed:
+                self.telemetry.update("gps", parsed)
+        elif ftype == CRSF_FRAMETYPE_ATTITUDE:
+            parsed = parse_attitude(payload)
+            if parsed:
+                self.telemetry.update("attitude", parsed)
+        elif ftype == CRSF_FRAMETYPE_FLIGHT_MODE:
+            parsed = parse_flight_mode(payload)
+            if parsed:
+                self.telemetry.update("flight_mode", parsed)
+
+    def get_telemetry(self):
+        """Snapshot of all received telemetry data."""
+        return self.telemetry.snapshot()

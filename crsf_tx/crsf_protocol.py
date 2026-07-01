@@ -23,6 +23,11 @@ Channel value units:
 CRSF_SYNC_BYTE                    = 0xC8
 CRSF_FRAMETYPE_RC_CHANNELS_PACKED = 0x16
 CRSF_FRAMETYPE_RADIO_ID           = 0x3A
+CRSF_FRAMETYPE_LINK_STATISTICS    = 0x14
+CRSF_FRAMETYPE_BATTERY            = 0x08
+CRSF_FRAMETYPE_GPS                = 0x02
+CRSF_FRAMETYPE_ATTITUDE           = 0x1E
+CRSF_FRAMETYPE_FLIGHT_MODE        = 0x21
 CRSF_OPENTX_SYNC_SUBTYPE          = 0x10
 
 # A packed RC frame is always exactly this many bytes:
@@ -178,6 +183,82 @@ def parse_radio_id(payload):
     }
 
 
+def parse_link_statistics(payload):
+    """Decode a LINK_STATISTICS (0x14) payload.
+    Returns dict with rssi_1, rssi_2, link_quality, snr, tx_power, rf_mode or None."""
+    if len(payload) < 10:
+        return None
+    import struct
+    rssi_1 = -payload[0]           # stored as positive, meaning is negative dBm
+    rssi_2 = -payload[1]
+    lq = payload[2]
+    snr = struct.unpack_from("b", payload, 3)[0]  # signed int8
+    rf_mode = payload[5]
+    tx_power = payload[6]
+    return {
+        "rssi_1": rssi_1, "rssi_2": rssi_2, "link_quality": lq,
+        "snr": snr, "tx_power": tx_power, "rf_mode": rf_mode,
+    }
+
+
+def parse_battery(payload):
+    """Decode a BATTERY_SENSOR (0x08) payload.
+    Returns dict with voltage (V), current (A), remaining (%) or None."""
+    if len(payload) < 8:
+        return None
+    import struct
+    voltage_dv, current_da = struct.unpack_from(">HH", payload, 0)
+    remaining = payload[7]
+    return {
+        "voltage": voltage_dv / 10.0,
+        "current": current_da / 10.0,
+        "remaining": remaining,
+    }
+
+
+def parse_gps(payload):
+    """Decode a GPS (0x02) payload.
+    Returns dict with lat, lon (deg), alt (m), speed (m/s), sats or None."""
+    if len(payload) < 15:
+        return None
+    import struct
+    lat_raw, lon_raw = struct.unpack_from(">ii", payload, 0)
+    speed_cms, _heading, alt_offset, sats = struct.unpack_from(">HHHB", payload, 8)
+    return {
+        "lat": lat_raw / 1e7,
+        "lon": lon_raw / 1e7,
+        "speed": speed_cms / 100.0,
+        "alt": alt_offset - 1000.0,
+        "sats": sats,
+    }
+
+
+def parse_attitude(payload):
+    """Decode an ATTITUDE (0x1E) payload.
+    Returns dict with pitch, roll, yaw in radians or None."""
+    if len(payload) < 6:
+        return None
+    import struct
+    pitch_raw, roll_raw, yaw_raw = struct.unpack_from(">hhh", payload, 0)
+    return {
+        "pitch": pitch_raw / 10000.0,
+        "roll": roll_raw / 10000.0,
+        "yaw": yaw_raw / 10000.0,
+    }
+
+
+def parse_flight_mode(payload):
+    """Decode a FLIGHT_MODE (0x21) payload.
+    Returns dict with flight_mode string or None."""
+    if len(payload) < 1:
+        return None
+    try:
+        mode = payload.rstrip(b"\x00").decode("ascii")
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return {"flight_mode": mode}
+
+
 def safe_channels_state():
     """The flight-safe default channel set: sticks centered, throttle MIN,
     AUX1 (arm) LOW/disarmed, everything else centered. Sent during handshake
@@ -187,3 +268,61 @@ def safe_channels_state():
     ch[2] = CRSF_MIN  # CH3 throttle low
     ch[4] = CRSF_MIN  # CH5 AUX1 disarmed
     return ch
+
+
+# ---------------------------------------------------------------------------
+# Telemetry accumulator
+# ---------------------------------------------------------------------------
+import threading as _threading
+
+class TelemetryData:
+    """Thread-safe telemetry accumulator. Updated by LinkMonitor, read by the viewer."""
+
+    _FIELDS = (
+        "rssi_1", "rssi_2", "link_quality", "snr", "tx_power", "rf_mode",
+        "battery_voltage", "battery_current", "battery_remaining",
+        "gps_lat", "gps_lon", "gps_alt", "gps_speed", "gps_sats",
+        "attitude_pitch", "attitude_roll", "attitude_yaw",
+        "flight_mode",
+    )
+
+    _UPDATE_MAP = {
+        "link_statistics": {
+            "rssi_1": "rssi_1", "rssi_2": "rssi_2",
+            "link_quality": "link_quality", "snr": "snr",
+            "tx_power": "tx_power", "rf_mode": "rf_mode",
+        },
+        "battery": {
+            "voltage": "battery_voltage", "current": "battery_current",
+            "remaining": "battery_remaining",
+        },
+        "gps": {
+            "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt",
+            "speed": "gps_speed", "sats": "gps_sats",
+        },
+        "attitude": {
+            "pitch": "attitude_pitch", "roll": "attitude_roll",
+            "yaw": "attitude_yaw",
+        },
+        "flight_mode": {
+            "flight_mode": "flight_mode",
+        },
+    }
+
+    def __init__(self):
+        self.lock = _threading.Lock()
+        for f in self._FIELDS:
+            setattr(self, f, None)
+
+    def update(self, category, data):
+        mapping = self._UPDATE_MAP.get(category)
+        if not mapping:
+            return
+        with self.lock:
+            for src_key, attr in mapping.items():
+                if src_key in data:
+                    setattr(self, attr, data[src_key])
+
+    def snapshot(self):
+        with self.lock:
+            return {f: getattr(self, f) for f in self._FIELDS}
