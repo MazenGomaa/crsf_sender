@@ -1,0 +1,22 @@
+{
+  "left":  ["axis_ramp_center", 1, 1000],
+  "right": ["axis_ramp_center", 1, 2000],
+  "up":    ["axis_ramp_center", 2, 2000],
+  "down":  ["axis_ramp_center", 2, 1000],
+  "a":     ["axis_ramp_center", 4, 1000],
+  "d":     ["axis_ramp_center", 4, 2000],
+  "w":     ["axis_ramp", 3, 2000],
+  "s":     ["axis_ramp", 3, 1000],
+  "space": ["center", 3],
+  "1":     ["set", 5, 1000],
+  "2":     ["set", 5, 2000],
+  "3":     ["set", 6, 1000],
+  "4":     ["set", 6, 1500],
+  "5":     ["set", 6, 2000],
+  "b":     ["toggle", 7, 1000, 2000],
+  "t":     ["toggle", 9, 1000, 2000],
+  "y":     ["toggle", 10, 1000, 2000],
+  "u":     ["toggle", 11, 1000, 2000],
+  "i":     ["toggle", 12, 1000, 2000],
+  "esc":   ["quit"]
+}

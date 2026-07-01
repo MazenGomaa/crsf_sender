@@ -1,0 +1,22 @@
+{
+  "axes": {
+    "0": {"channel": 4, "type": "proportional"},
+    "1": {"channel": 3, "type": "ramp", "invert": true},
+    "2": {"channel": 1, "type": "proportional"},
+    "3": {"channel": 2, "type": "proportional", "invert": true}
+  },
+  "buttons": {
+    "0":  ["set", 5, 1000],
+    "1":  ["set", 5, 2000],
+    "2":  ["toggle", 7, 1000, 2000],
+    "3":  ["center", 3],
+    "4":  ["set", 6, 1000],
+    "5":  ["set", 6, 2000],
+    "6":  ["toggle", 9, 1000, 2000],
+    "7":  ["toggle", 10, 1000, 2000],
+    "8":  ["toggle", 11, 1000, 2000],
+    "9":  ["toggle", 12, 1000, 2000],
+    "10": ["quit"]
+  },
+  "deadzone": 0.05
+}
