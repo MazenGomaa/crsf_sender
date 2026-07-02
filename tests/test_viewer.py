@@ -19,9 +19,11 @@ def test_parse_stream_port_fallback():
     assert parse_stream_port("udp://@0.0.0.0") == 5600
 
 
-def test_classify_source_camera_int():
+def test_classify_source_camera():
     assert classify_source(0) == "camera"
     assert classify_source(1) == "camera"
+    assert classify_source("cam:Integrated Camera") == "camera"
+    assert classify_source("cam:/dev/video0") == "camera"
 
 
 def test_classify_source_openhd_udp():

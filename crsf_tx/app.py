@@ -61,25 +61,23 @@ def main():
 
     input_mode = "keyboard"
     viewer_source = None
-    telemetry_on = True
 
     if mode == "keyboard":
         input_mode = cli.select_input_mode()
         if config.ENABLE_VIEWER:
             viewer_source = cli.select_viewer_source()
-        has_viewer = viewer_source is not None
-        if config.ENABLE_TELEMETRY_OVERLAY:
-            telemetry_on = cli.select_telemetry(has_viewer)
-        else:
-            telemetry_on = False
+        if viewer_source is not None:
+            res_w, res_h = cli.select_resolution()
+            config.STREAM_DISPLAY_WIDTH = res_w
+            config.STREAM_DISPLAY_HEIGHT = res_h
 
     try:
         if mode == "keyboard" and input_mode == "gamepad":
             run_gamepad(ser, state, run_rate, config.THROTTLE_STEP_PER_SEC,
-                        monitor, viewer_source, telemetry_on)
+                        monitor, viewer_source)
         elif mode == "keyboard":
             run_keyboard(ser, state, run_rate, config.THROTTLE_STEP_PER_SEC,
-                         monitor, viewer_source, telemetry_on)
+                         monitor, viewer_source)
         elif mode == "test":
             run_test(ser, state, run_rate, monitor)
         elif mode == "handshake":

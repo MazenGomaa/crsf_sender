@@ -1,14 +1,8 @@
 """
-viewer — pygame-based stream display + ffmpeg pipe + telemetry overlay.
+viewer — ffplay-based video display + OpenHD registration.
 
-Replaces OpenCV display from the original project. Supports four tiers:
-  Tier 1: Video stream + telemetry overlay
-  Tier 2: Video stream only
-  Tier 3: Telemetry-only compact window
-  Tier 4: (headless — handled by modes.py, not this module)
-
-All pygame interaction for display is contained here. The GamepadPoller
-in gamepad.py manages its own pygame.joystick/display init separately.
+Launches ffplay as a subprocess for hardware-accelerated video rendering.
+Telemetry output goes to the terminal via the headless loop in modes.py.
 """
 
 import os
@@ -22,15 +16,28 @@ import subprocess
 import tempfile
 
 from . import config
-from .crsf_protocol import crsf_to_us
 
 
 # ---------------------------------------------------------------------------
-# Helpers ported from the original project video subpackage
+# Helpers
 # ---------------------------------------------------------------------------
+
+def _project_root():
+    """Return the project root directory (where crsf_tx/ lives)."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def find_ffmpeg():
-    """Locate the ffmpeg binary on PATH, with Windows fallbacks."""
+    """Locate the ffmpeg binary: project root first, then PATH, then Windows fallbacks."""
+    root = _project_root()
+    local = os.path.join(root, "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+    if os.path.isfile(local):
+        return local
+    bin_dir = os.path.join(root, "bin")
+    if os.path.isdir(bin_dir):
+        local_bin = os.path.join(bin_dir, "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+        if os.path.isfile(local_bin):
+            return local_bin
     found = shutil.which("ffmpeg")
     if found:
         return found
@@ -43,6 +50,49 @@ def find_ffmpeg():
     return None
 
 
+def find_ffplay():
+    """Locate ffplay next to ffmpeg, then PATH, then project root fallbacks."""
+    ffmpeg = find_ffmpeg()
+    if ffmpeg:
+        d = os.path.dirname(ffmpeg)
+        name = "ffplay.exe" if sys.platform == "win32" else "ffplay"
+        sibling = os.path.join(d, name)
+        if os.path.isfile(sibling):
+            return sibling
+    found = shutil.which("ffplay")
+    if found:
+        return found
+    root = _project_root()
+    local = os.path.join(root, "ffplay.exe" if sys.platform == "win32" else "ffplay")
+    if os.path.isfile(local):
+        return local
+    return None
+
+
+def scan_cameras():
+    """Scan for USB video devices using ffmpeg (dshow on Windows, v4l2 on Linux)."""
+    ffmpeg_path = find_ffmpeg()
+    if not ffmpeg_path:
+        return []
+    if sys.platform == "win32":
+        try:
+            result = subprocess.run(
+                [ffmpeg_path, "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+                capture_output=True, text=True, timeout=10, errors="ignore",
+            )
+            devices = []
+            for line in result.stderr.splitlines():
+                if "(video)" in line and '"' in line:
+                    name = line.split('"')[1]
+                    if not name.startswith("@device"):
+                        devices.append(name)
+            return devices
+        except Exception:
+            return []
+    else:
+        return sorted(glob.glob("/dev/video*"))
+
+
 def parse_stream_port(url):
     """Extract the port number from a stream URL like udp://@0.0.0.0:5600."""
     try:
@@ -53,16 +103,19 @@ def parse_stream_port(url):
 
 def classify_source(source):
     """Classify a video source into a kind string.
-      None       -> 'telemetry_only'
-      int        -> 'camera'
+      None          -> 'telemetry_only'
+      int           -> 'camera'
+      'cam:...'     -> 'camera'
       'udp://...' + OPENHD_ENABLED -> 'openhd'
       any other str -> 'generic'
     """
     if source is None:
         return "telemetry_only"
-    if not isinstance(source, str):
+    if isinstance(source, int):
         return "camera"
-    if source.lower().startswith("udp://") and config.OPENHD_ENABLED:
+    if isinstance(source, str) and source.startswith("cam:"):
+        return "camera"
+    if isinstance(source, str) and source.lower().startswith("udp://") and config.OPENHD_ENABLED:
         return "openhd"
     return "generic"
 
@@ -159,127 +212,95 @@ class OpenHDLink:
 
 
 # ---------------------------------------------------------------------------
-# Pipe reader (background thread, reads ffmpeg stdout -> pygame Surface)
-# ---------------------------------------------------------------------------
-
-class _PipeReader:
-    """Reads raw RGB24 frames from an ffmpeg pipe, converts to pygame Surfaces,
-    keeps only the latest."""
-
-    def __init__(self, cmd, width, height):
-        self._w = width
-        self._h = height
-        self._frame_size = width * height * 3
-        self._proc = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, bufsize=0,
-        )
-        self._lock = threading.Lock()
-        self._latest = None
-        self._alive = True
-        self._reader = threading.Thread(target=self._read_loop, daemon=True, name="PipeReader")
-        self._reader.start()
-
-    def _read_loop(self):
-        import pygame
-        stdout = self._proc.stdout
-        fs = self._frame_size
-        w, h = self._w, self._h
-        buf = bytearray()
-        while self._alive and self._proc.poll() is None:
-            chunk = stdout.read(fs - len(buf))
-            if not chunk:
-                break
-            buf.extend(chunk)
-            if len(buf) < fs:
-                continue
-            surface = pygame.image.frombuffer(bytes(buf), (w, h), "RGB")
-            buf = bytearray()
-            with self._lock:
-                self._latest = surface
-
-        self._alive = False
-
-    @property
-    def alive(self):
-        return self._alive and self._proc.poll() is None
-
-    def read_latest(self):
-        with self._lock:
-            return self._latest
-
-    def stop(self):
-        self._alive = False
-        try:
-            self._proc.terminate()
-            self._proc.wait(timeout=3)
-        except Exception:
-            pass
-
-
-# ---------------------------------------------------------------------------
-# StreamViewer
+# StreamViewer — launches ffplay subprocess
 # ---------------------------------------------------------------------------
 
 class StreamViewer:
-    """Pygame-based video + telemetry display. Main-thread run_display() loop."""
+    """Launches ffplay for hardware-accelerated video display.
 
-    def __init__(self, state, monitor, stop_event, source=None, telemetry_on=True):
-        self._state = state
-        self._monitor = monitor
+    Cameras use ffmpeg→pipe→ffplay (ffmpeg decodes dshow MJPEG, ffplay
+    renders via SDL2). Network streams go straight to ffplay.
+    Closing the ffplay window sets the stop_event, triggering shutdown.
+    """
+
+    def __init__(self, stop_event, source=None):
         self._stop = stop_event
         self._source = source
-        self._telemetry_on = telemetry_on
         self._kind = classify_source(source)
-        self._pipe_reader = None
-        self._camera = None
+        self._proc = None
+        self._feeder = None
         self._openhd_link = None
-        self._screen = None
-        self._font = None
 
     def start(self):
-        """Open pygame window and start any background reader threads."""
-        import pygame
-        pygame.display.init()
-        pygame.font.init()
-
+        """Launch ffplay for the configured video source."""
         if self._kind == "telemetry_only":
-            w, h = config.TELEMETRY_ONLY_WIDTH, config.TELEMETRY_ONLY_HEIGHT
-            self._screen = pygame.display.set_mode((w, h))
-            pygame.display.set_caption("crsf_sender — Telemetry")
-        else:
-            w = config.STREAM_DISPLAY_WIDTH
-            h = config.STREAM_DISPLAY_HEIGHT
-            self._screen = pygame.display.set_mode((w, h))
-            pygame.display.set_caption("crsf_sender — Stream Viewer")
-
-        self._font = pygame.font.SysFont("consolas", 14)
-
-        if self._kind == "camera":
-            self._start_camera()
-        elif self._kind == "openhd":
-            self._start_openhd()
-        elif self._kind == "generic":
-            self._start_generic()
-
-    def _start_camera(self):
-        """Open a USB camera via pygame.camera."""
-        import pygame.camera
-        pygame.camera.init()
-        cameras = pygame.camera.list_cameras()
-        if not cameras:
-            print("[Viewer] WARNING: no cameras detected by pygame.camera.")
             return
-        idx = self._source if isinstance(self._source, int) else 0
-        cam_name = cameras[min(idx, len(cameras) - 1)]
-        w = config.CAPTURE_WIDTH or config.STREAM_DISPLAY_WIDTH
-        h = config.CAPTURE_HEIGHT or config.STREAM_DISPLAY_HEIGHT
-        self._camera = pygame.camera.Camera(cam_name, (w, h))
-        self._camera.start()
-        print(f"[Viewer] Camera opened: {cam_name}")
+        ffplay = find_ffplay()
+        if not ffplay:
+            print("[Viewer] ERROR: ffplay not found. Run: python get_ffmpeg.py")
+            return
+        if self._kind == "camera":
+            self._start_camera(ffplay)
+        elif self._kind == "openhd":
+            self._start_openhd(ffplay)
+        elif self._kind == "generic":
+            self._start_generic(ffplay)
+        if self._proc is not None:
+            threading.Thread(target=self._watch, daemon=True, name="FFplayWatch").start()
 
-    def _start_openhd(self):
-        """Start OpenHD registration + ffmpeg pipe."""
+    def _watch(self):
+        """Wait for ffplay to exit, then signal stop."""
+        self._proc.wait()
+        if not self._stop.is_set():
+            self._stop.set()
+
+    def _start_camera(self, ffplay):
+        """Camera: ffmpeg captures+decodes dshow/v4l2, pipes NUT to ffplay."""
+        ffmpeg = find_ffmpeg()
+        if not ffmpeg:
+            print("[Viewer] ERROR: ffmpeg not found. Run: python get_ffmpeg.py")
+            return
+
+        device = self._source
+        if isinstance(device, str) and device.startswith("cam:"):
+            device = device[4:]
+        w, h = config.STREAM_DISPLAY_WIDTH, config.STREAM_DISPLAY_HEIGHT
+
+        if sys.platform == "win32":
+            capture_args = ["-f", "dshow",
+                            "-video_size", f"{w}x{h}",
+                            "-framerate", "30",
+                            "-i", f"video={device}"]
+        else:
+            capture_args = ["-f", "v4l2",
+                            "-video_size", f"{w}x{h}",
+                            "-framerate", "30",
+                            "-i", device]
+
+        ffmpeg_cmd = [
+            ffmpeg, "-hide_banner", "-loglevel", "warning",
+        ] + capture_args + [
+            "-c:v", "rawvideo", "-pix_fmt", "yuv420p",
+            "-f", "nut", "pipe:1",
+        ]
+        ffplay_cmd = [
+            ffplay, "-hide_banner", "-loglevel", "warning",
+            "-window_title", "crsf_sender",
+            "-framedrop", "-i", "pipe:0",
+        ]
+
+        print(f"[Viewer] Opening camera via ffmpeg→ffplay ({w}x{h}): {device}")
+        self._feeder = subprocess.Popen(
+            ffmpeg_cmd, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        self._proc = subprocess.Popen(
+            ffplay_cmd, stdin=self._feeder.stdout,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self._feeder.stdout.close()
+
+    def _start_openhd(self, ffplay):
         ground_ip = config.OPENHD_GROUND_IP or detect_ground_ip()
         if ground_ip:
             print(f"\n[OpenHD] Registering with ground station at {ground_ip}:{config.OPENHD_TELEMETRY_PORT}...")
@@ -293,11 +314,6 @@ class StreamViewer:
         else:
             print("\n[OpenHD] WARNING: could not detect ground station IP.")
 
-        ffmpeg = find_ffmpeg()
-        if not ffmpeg:
-            print("[Viewer] ERROR: ffmpeg not found on PATH.")
-            return
-
         port = parse_stream_port(self._source)
         sdp_path = os.path.join(tempfile.gettempdir(), "crsf_sender_stream.sdp")
         with open(sdp_path, "w") as f:
@@ -305,183 +321,51 @@ class StreamViewer:
             f.write(f"m=video {port} RTP/AVP 96\n")
             f.write("a=rtpmap:96 H264/90000\n")
 
-        w, h = self._pipe_size()
-        cmd = self._ffmpeg_base(ffmpeg) + [
+        w, h = config.STREAM_DISPLAY_WIDTH, config.STREAM_DISPLAY_HEIGHT
+        cmd = [ffplay] + self._base_flags() + self._low_latency_flags() + [
             "-protocol_whitelist", "file,udp,rtp",
             "-i", sdp_path,
-        ] + self._ffmpeg_output(w, h)
-        print(f"[Viewer] Reading OpenHD stream via ffmpeg ({w}x{h})...")
-        self._pipe_reader = _PipeReader(cmd, w, h)
+            "-x", str(w), "-y", str(h)]
+        print(f"[Viewer] Reading OpenHD stream via ffplay ({w}x{h})...")
+        self._proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
 
-    def _start_generic(self):
-        """Start ffmpeg pipe for a generic network stream."""
-        ffmpeg = find_ffmpeg()
-        if not ffmpeg:
-            print("[Viewer] ERROR: ffmpeg not found on PATH.")
-            return
-
-        w, h = self._pipe_size()
-        cmd = self._ffmpeg_base(ffmpeg) + [
+    def _start_generic(self, ffplay):
+        w, h = config.STREAM_DISPLAY_WIDTH, config.STREAM_DISPLAY_HEIGHT
+        cmd = [ffplay] + self._base_flags() + self._low_latency_flags() + [
             "-protocol_whitelist", "file,crypto,data,rtp,udp,tcp,tls,http,https,rtsp",
             "-rtsp_transport", "tcp",
             "-i", self._source,
-        ] + self._ffmpeg_output(w, h)
-        print(f"[Viewer] Reading network stream via ffmpeg ({w}x{h}): {self._source}")
-        self._pipe_reader = _PipeReader(cmd, w, h)
-
-    def _pipe_size(self):
-        return (config.CAPTURE_WIDTH or config.STREAM_DISPLAY_WIDTH,
-                config.CAPTURE_HEIGHT or config.STREAM_DISPLAY_HEIGHT)
+            "-x", str(w), "-y", str(h)]
+        print(f"[Viewer] Reading stream via ffplay ({w}x{h}): {self._source}")
+        self._proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
 
     @staticmethod
-    def _ffmpeg_base(ffmpeg):
-        return [
-            ffmpeg, "-hide_banner", "-loglevel", "warning",
-            "-fflags", "nobuffer+discardcorrupt+flush_packets",
-            "-flags", "low_delay",
-            "-avioflags", "direct",
-            "-probesize", "500000", "-analyzeduration", "1000000",
-        ]
+    def _base_flags():
+        return ["-hide_banner", "-loglevel", "error",
+                "-window_title", "crsf_sender",
+                "-framedrop"]
 
     @staticmethod
-    def _ffmpeg_output(w, h):
-        return [
-            "-an",
-            "-vf", f"scale={w}:{h}:flags=fast_bilinear",
-            "-f", "rawvideo", "-pix_fmt", "rgb24",
-            "-flush_packets", "1",
-            "pipe:1",
-        ]
-
-    def run_display(self):
-        """Main-thread display loop. Blocks until stop_event is set."""
-        import pygame
-
-        if self._kind == "telemetry_only":
-            fps = config.TELEMETRY_ONLY_FPS
-        else:
-            fps = config.DISPLAY_FPS
-
-        period = 1.0 / max(1, fps)
-        next_draw = time.monotonic()
-
-        while not self._stop.is_set():
-            now = time.monotonic()
-            if now < next_draw:
-                self._stop.wait(min(next_draw - now, 0.003))
-                continue
-            next_draw = now + period
-
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    self._stop.set()
-                    return
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_q:
-                    self._stop.set()
-                    return
-
-            self._screen.fill((0, 0, 0))
-
-            if self._kind != "telemetry_only":
-                self._draw_video_frame()
-
-            if self._telemetry_on:
-                self._draw_telemetry()
-
-            pygame.display.flip()
-
-    def _draw_video_frame(self):
-        """Blit the latest video frame onto the screen."""
-        surface = None
-        if self._camera is not None:
-            try:
-                if self._camera.query_image():
-                    surface = self._camera.get_image()
-            except Exception:
-                pass
-        elif self._pipe_reader is not None:
-            surface = self._pipe_reader.read_latest()
-
-        if surface is not None:
-            import pygame
-            sw, sh = self._screen.get_size()
-            fw, fh = surface.get_size()
-            if (fw, fh) != (sw, sh):
-                surface = pygame.transform.scale(surface, (sw, sh))
-            self._screen.blit(surface, (0, 0))
-
-    def _draw_telemetry(self):
-        """Render telemetry text onto the screen."""
-        import pygame
-        sw, sh = self._screen.get_size()
-        snap = self._state.snapshot()
-        vals = [crsf_to_us(snap[i]) for i in range(8)]
-
-        armed = (self._state.get_crsf(config.ARM_CHANNEL) == config.ARM_CRSF)
-        link_ok = self._monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S)
-        arm_tag = "ARM" if armed else "DIS"
-        link_tag = "LINK:ok" if link_ok else "LINK:STALE"
-
-        line1 = (f"R:{vals[0]:4d} P:{vals[1]:4d} T:{vals[2]:4d} Y:{vals[3]:4d}  "
-                 f"{arm_tag}  {link_tag}")
-        line2 = f"A1:{vals[4]:4d} A2:{vals[5]:4d} A3:{vals[6]:4d} A4:{vals[7]:4d}"
-
-        lines = [line1, line2]
-
-        telem = self._monitor.get_telemetry()
-        if telem.get("rssi_1") is not None:
-            lq = telem.get("link_quality", 0)
-            snr = telem.get("snr", 0)
-            lines.append(
-                f"RSSI:{telem['rssi_1']}dBm LQ:{lq}% SNR:{snr}dB"
-            )
-
-        if telem.get("battery_voltage") is not None:
-            bat_str = f"Bat:{telem['battery_voltage']:.1f}V"
-            if telem.get("battery_current") is not None:
-                bat_str += f" {telem['battery_current']:.1f}A"
-            if telem.get("battery_remaining") is not None:
-                bat_str += f" {telem['battery_remaining']}%"
-            parts = [bat_str]
-            if telem.get("gps_lat") is not None:
-                parts.append(
-                    f"GPS:{telem['gps_lat']:.1f},{telem['gps_lon']:.1f} "
-                    f"{telem['gps_alt']:.0f}m {telem['gps_sats']}sat"
-                )
-            if telem.get("flight_mode") is not None:
-                parts.append(telem["flight_mode"])
-            lines.append("  ".join(parts))
-
-        line_h = 18
-        total_h = line_h * len(lines) + 4
-        if self._kind != "telemetry_only":
-            bg = pygame.Surface((sw, total_h), pygame.SRCALPHA)
-            bg.fill((0, 0, 0, 180))
-            self._screen.blit(bg, (0, sh - total_h))
-            y = sh - total_h + 2
-        else:
-            y = 10
-
-        green = (0, 255, 0)
-        for line in lines:
-            text_surface = self._font.render(line, True, green)
-            self._screen.blit(text_surface, (8, y))
-            y += line_h
+    def _low_latency_flags():
+        return ["-fflags", "nobuffer",
+                "-flags", "low_delay",
+                "-probesize", "500000", "-analyzeduration", "1000000"]
 
     def stop(self):
-        """Tear down all resources."""
-        if self._camera is not None:
+        """Terminate ffplay, feeder, and clean up."""
+        if self._proc is not None:
             try:
-                self._camera.stop()
+                self._proc.terminate()
+                self._proc.wait(timeout=3)
             except Exception:
                 pass
-        if self._pipe_reader is not None:
-            self._pipe_reader.stop()
+        if self._feeder is not None:
+            try:
+                self._feeder.terminate()
+                self._feeder.wait(timeout=3)
+            except Exception:
+                pass
         if self._openhd_link is not None:
             self._openhd_link.stop()
-        try:
-            import pygame
-            pygame.display.quit()
-            pygame.font.quit()
-        except Exception:
-            pass

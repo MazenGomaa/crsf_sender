@@ -246,17 +246,30 @@ def do_handshake(ser, monitor):
 # ===========================================================================
 # The CRSF send loop (runs on its own thread in keyboard mode)
 # ===========================================================================
-def run_crsf_sender(ser, state, rate_hz, ramp_per_sec, monitor, stop_event, skip_held=False):
+class SenderStats:
+    """Lightweight counter bag written by the CRSF sender, read by the display loop."""
+    __slots__ = ("sent", "errs", "t_start")
+
+    def __init__(self):
+        self.sent = 0
+        self.errs = 0
+        self.t_start = time.monotonic()
+
+
+def run_crsf_sender(ser, state, rate_hz, ramp_per_sec, monitor, stop_event,
+                    skip_held=False, stats=None):
     """Dedicated CRSF serial thread. Owns a private frame buffer so frames can
     never be torn."""
     period = 1.0 / rate_hz
     t_start = time.monotonic()
     last = t_start
     next_send = t_start
-    next_status = t_start + 0.25
     sent = 0
     errs = 0
     frame_buf = bytearray(CRSF_FRAME_LEN)   # this thread's private buffer
+
+    if stats is not None:
+        stats.t_start = t_start
 
     while not stop_event.is_set():
         now = time.monotonic()
@@ -271,17 +284,13 @@ def run_crsf_sender(ser, state, rate_hz, ramp_per_sec, monitor, stop_event, skip
             ser.write(build_rc_frame(snap, frame_buf))
             sent += 1
         except serial.SerialException as e:
-            # Don't sleep on a transient hiccup — that would turn one dropped
-            # frame into a multi-frame control hole. Count it; ELRS repeats the
-            # last good frame meanwhile. Throttle the print so a persistent fault
-            # doesn't flood stderr and steal loop time.
             errs += 1
             if errs <= 5 or errs % 250 == 0:
                 sys.stderr.write(f"\n[CRSF] serial write error #{errs}: {e}\n")
 
-        if now >= next_status:
-            next_status = now + 0.25
-            _print_status(state, snap, monitor, sent, errs, now - t_start)
+        if stats is not None:
+            stats.sent = sent
+            stats.errs = errs
 
         # Pace the loop to the target rate, resyncing if we fell badly behind.
         next_send += period
@@ -290,19 +299,6 @@ def run_crsf_sender(ser, state, rate_hz, ramp_per_sec, monitor, stop_event, skip
             time.sleep(slack)
         elif slack < -period:
             next_send = time.monotonic()
-
-
-def _print_status(state, snap, monitor, sent, errs, elapsed):
-    """Render the single-line live status to stdout (errors go to stderr)."""
-    rate_meas = sent / max(elapsed, 0.001)
-    vals = [crsf_to_us(snap[i]) for i in range(8)]
-    mon_rid = monitor.get_status()["radio_id_count"]
-    link_str = "LINK:ok   " if monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S) else "LINK:STALE"
-    sys.stdout.write(
-        f"\rR:{vals[0]:4d} P:{vals[1]:4d} T:{vals[2]:4d} Y:{vals[3]:4d}  "
-        f"A1:{vals[4]:4d} A2:{vals[5]:4d} A3:{vals[6]:4d} A4:{vals[7]:4d}  "
-        f"{link_str} tx={sent}({rate_meas:.0f}/s) err={errs} sync={mon_rid}   ")
-    sys.stdout.flush()
 
 
 def send_safe_shutdown(ser, count=10, interval=0.02):

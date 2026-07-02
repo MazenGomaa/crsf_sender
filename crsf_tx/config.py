@@ -61,7 +61,6 @@ LINK_STALE_TIMEOUT_S   = 1.0
 # ===========================================================================
 # Viewer / video stream
 # ===========================================================================
-CAPTURE_DEVICE_INDEX   = 0            # default camera index; overridable at startup
 STREAM_URL             = "udp://@0.0.0.0:5600"  # default OpenHD RTP stream
 OPENHD_ENABLED         = True
 OPENHD_GROUND_IP       = None         # None = auto-detect from WiFi gateway
@@ -70,19 +69,11 @@ OPENHD_TELEMETRY_PORT  = 5760         # TCP port that triggers OpenHD video forw
 ARM_CHANNEL            = 5              # channel that must be armed (AUX1)
 ARM_VALUE              = 2000           # us value on the arm channel meaning "armed"
 
-# Display sizing for network streams (the ffmpeg pipe is scaled to this). Smaller
-# = less CPU for decode/display/copy. 640x480 is a good balance on a weak laptop.
-CAPTURE_WIDTH          = None         # None = use STREAM_DISPLAY_WIDTH for streams
-CAPTURE_HEIGHT         = None
+# Display resolution for ffplay (camera capture size + stream window size).
 STREAM_DISPLAY_WIDTH   = 640
 STREAM_DISPLAY_HEIGHT  = 480
-DISPLAY_FPS            = 30           # video window refresh rate (stays this smooth)
 
-ENABLE_VIEWER          = True           # master switch for the pygame viewer
-ENABLE_TELEMETRY_OVERLAY = True         # show telemetry footer on stream / telemetry window
-TELEMETRY_ONLY_FPS     = 10            # refresh rate for telemetry-only window
-TELEMETRY_ONLY_WIDTH   = 400           # compact telemetry window width
-TELEMETRY_ONLY_HEIGHT  = 200           # compact telemetry window height
+ENABLE_VIEWER          = True           # master switch for the ffplay viewer
 
 # ===========================================================================
 # Startup channel values for keyboard/test mode (microseconds)
@@ -116,7 +107,7 @@ KEY_BINDINGS = {
     "space": ("center",    3),
     "1": ("set", 5, 1000),
     "2": ("set", 5, 2000),
-    "3": ("set", 6, 1000),
+    "3": ("toggle", 8, 1000, 2000),
     "4": ("set", 6, 1500),
     "5": ("set", 6, 2000),
     "b": ("toggle", 7, 1000, 2000),

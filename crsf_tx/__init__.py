@@ -1,6 +1,6 @@
 """
 crsf_tx — standalone CRSF/ExpressLRS RC transmitter with optional
-pygame stream viewer and CRSF telemetry display.
+ffplay video viewer and CRSF telemetry display.
 
 Module map:
   crsf_protocol  — CRSF wire protocol (constants, CRC, frame build/parse). No deps.
@@ -9,7 +9,7 @@ Module map:
   serial_link    — ESP32 reset + background RADIO_ID / telemetry monitor.
   control        — input handling, apply_held, handshake, send loop.
   gamepad        — gamepad/joystick input via pygame.
-  viewer         — pygame stream display + ffmpeg pipe + telemetry overlay.
+  viewer         — ffplay subprocess launcher + OpenHD registration.
   modes          — the run modes (keyboard, gamepad, test, handshake).
   cli            — interactive startup menus.
   app            — main() that wires it all together.

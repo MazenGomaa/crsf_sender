@@ -79,7 +79,6 @@ class LinkMonitor:
         self.radio_id_count = 0
         self.frames_rx = 0
         self._last_rx_increase = 0.0   # monotonic time of last frames_rx bump
-        self._last_frames_rx = 0
         self._stop = threading.Event()
         self._thread = None
         self.telemetry = TelemetryData()

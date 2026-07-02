@@ -16,7 +16,7 @@ import serial
 from . import config
 from .crsf_protocol import build_rc_frame, crsf_to_us
 from .control import (
-    make_key_handlers, apply_test_sweep, run_crsf_sender,
+    make_key_handlers, apply_test_sweep, run_crsf_sender, SenderStats,
 )
 
 try:
@@ -26,8 +26,8 @@ except ImportError:
     HAVE_PYNPUT = False
 
 
-def _headless_loop(state, monitor, stop_event):
-    """Tier 4: no window, periodic stdout status line."""
+def _headless_loop(state, monitor, stop_event, stats=None):
+    """Terminal status line: channels, arm, link, tx counters, telemetry."""
     period = 0.25
     next_print = time.monotonic()
     try:
@@ -40,10 +40,30 @@ def _headless_loop(state, monitor, stop_event):
                 armed = (state.get_crsf(config.ARM_CHANNEL) == config.ARM_CRSF)
                 arm_tag = "ARM" if armed else "DIS"
                 link_tag = "LINK:ok" if monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S) else "LINK:STALE"
-                sys.stdout.write(
+
+                line = (
                     f"\rR:{vals[0]:4d} P:{vals[1]:4d} T:{vals[2]:4d} Y:{vals[3]:4d}  "
                     f"A1:{vals[4]:4d} A2:{vals[5]:4d} A3:{vals[6]:4d} A4:{vals[7]:4d}  "
-                    f"{arm_tag}  {link_tag}   ")
+                    f"{arm_tag}  {link_tag}")
+
+                if stats is not None:
+                    elapsed = max(now - stats.t_start, 0.001)
+                    rate = stats.sent / elapsed
+                    line += f"  tx={stats.sent}({rate:.0f}/s) err={stats.errs}"
+
+                telem = monitor.get_telemetry()
+                if telem.get("rssi_1") is not None:
+                    lq = telem.get("link_quality", 0)
+                    snr = telem.get("snr", 0)
+                    line += f"  RSSI:{telem['rssi_1']}dBm LQ:{lq}% SNR:{snr}dB"
+                if telem.get("battery_voltage") is not None:
+                    line += f"  Bat:{telem['battery_voltage']:.1f}V"
+                    if telem.get("battery_remaining") is not None:
+                        line += f" {telem['battery_remaining']}%"
+                if telem.get("flight_mode") is not None:
+                    line += f"  {telem['flight_mode']}"
+
+                sys.stdout.write(line + "   ")
                 sys.stdout.flush()
             stop_event.wait(0.01)
     except KeyboardInterrupt:
@@ -68,8 +88,8 @@ def _teardown(stop_event, input_handler, crsf_thread, viewer):
 
 
 def run_keyboard(ser, state, rate_hz, ramp_per_sec, monitor,
-                 viewer_source=None, telemetry_on=True):
-    """Keyboard control with optional stream viewer."""
+                 viewer_source=None):
+    """Keyboard control with optional ffplay video window."""
     if not HAVE_PYNPUT:
         sys.exit("pynput not installed. Run: pip install pynput")
 
@@ -82,30 +102,29 @@ def run_keyboard(ser, state, rate_hz, ramp_per_sec, monitor,
     listener = keyboard.Listener(on_press=on_press, on_release=on_release)
     listener.start()
 
+    stats = SenderStats()
     crsf_thread = threading.Thread(
         target=run_crsf_sender,
         args=(ser, state, rate_hz, ramp_per_sec, monitor, stop_event),
+        kwargs={"stats": stats},
         daemon=True, name="CRSFSender",
     )
     crsf_thread.start()
 
     viewer = None
     try:
-        if viewer_source is not None or telemetry_on:
+        if viewer_source is not None:
             from .viewer import StreamViewer
-            viewer = StreamViewer(state, monitor, stop_event,
-                                  source=viewer_source, telemetry_on=telemetry_on)
+            viewer = StreamViewer(stop_event, source=viewer_source)
             viewer.start()
-            viewer.run_display()
-        else:
-            _headless_loop(state, monitor, stop_event)
+        _headless_loop(state, monitor, stop_event, stats)
     finally:
         _teardown(stop_event, listener, crsf_thread, viewer)
 
 
 def run_gamepad(ser, state, rate_hz, ramp_per_sec, monitor,
-                viewer_source=None, telemetry_on=True):
-    """Gamepad control with optional stream viewer."""
+                viewer_source=None):
+    """Gamepad control with optional ffplay video window."""
     try:
         import pygame
     except ImportError:
@@ -119,24 +138,22 @@ def run_gamepad(ser, state, rate_hz, ramp_per_sec, monitor,
     poller = GamepadPoller(state, stop_event, monitor)
     poller.start()
 
+    stats = SenderStats()
     crsf_thread = threading.Thread(
         target=run_crsf_sender,
         args=(ser, state, rate_hz, ramp_per_sec, monitor, stop_event),
-        kwargs={"skip_held": True},
+        kwargs={"skip_held": True, "stats": stats},
         daemon=True, name="CRSFSender",
     )
     crsf_thread.start()
 
     viewer = None
     try:
-        if viewer_source is not None or telemetry_on:
+        if viewer_source is not None:
             from .viewer import StreamViewer
-            viewer = StreamViewer(state, monitor, stop_event,
-                                  source=viewer_source, telemetry_on=telemetry_on)
+            viewer = StreamViewer(stop_event, source=viewer_source)
             viewer.start()
-            viewer.run_display()
-        else:
-            _headless_loop(state, monitor, stop_event)
+        _headless_loop(state, monitor, stop_event, stats)
     finally:
         _teardown(stop_event, poller, crsf_thread, viewer)
 
