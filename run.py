@@ -1,7 +1,8 @@
-"""Launcher: check dependencies then run crsf_tx."""
+"""Launcher: check dependencies, auto-install if missing, then run crsf_tx."""
 
 import sys
 import importlib
+import subprocess
 
 REQUIRED = {
     "serial": "pyserial",
@@ -17,11 +18,11 @@ for module, package in REQUIRED.items():
         missing.append(package)
 
 if missing:
-    print("Missing dependencies:\n")
-    for pkg in missing:
-        print(f"  - {pkg}")
-    print(f"\nInstall with:  pip install {' '.join(missing)}")
-    sys.exit(1)
+    print("Installing missing dependencies:", ", ".join(missing))
+    subprocess.check_call(
+        [sys.executable, "-m", "pip", "install"] + missing,
+    )
+    print()
 
 from crsf_tx.app import main
 

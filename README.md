@@ -17,6 +17,12 @@ No detection, no OpenCV, no YOLO. Pure control.
 ## Quick Start
 
 ```bash
+python run.py
+```
+
+Missing dependencies are installed automatically on first run. Or install manually:
+
+```bash
 pip install pyserial pynput pygame
 python -m crsf_tx
 ```
@@ -67,6 +73,21 @@ Custom mappings: create `gamepad_mapping.json` in the project root. See `config.
 | `pynput` | Keyboard input (keyboard mode) |
 | `pygame` | Gamepad input only |
 | `ffmpeg` + `ffplay` | Video display (optional) |
+
+## Building Standalone Executable
+
+```bash
+pip install pyinstaller
+
+# Windows
+build.bat
+
+# Linux
+chmod +x build.sh
+./build.sh
+```
+
+Output is in `dist/crsf_sender/`. If `ffmpeg.exe` and `ffplay.exe` are in the project root, they are bundled automatically.
 
 ## Tests
 
