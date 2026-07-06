@@ -63,12 +63,14 @@ The action-dispatch logic inside `control.make_key_handlers` (set / toggle /
 center / arm-gate branching) is factored into a plain function:
 
 ```python
-def dispatch_action(name, action, state, monitor, stop_event) -> bool
+def dispatch_action(action, state, monitor) -> bool
 ```
 
-so the Qt key path and the pynput path share one implementation. Behavior is
-identical; existing tests must still pass. `make_key_handlers` becomes a thin
-wrapper that normalizes the pynput key and calls `dispatch_action`.
+which handles the tap kinds (`set`/`center`/`toggle`) and returns `False` for
+axis kinds and `"quit"` — those stay caller-specific (pynput stops the
+listener, the GUI calls `self.close()`, the gamepad sets the stop event).
+`gamepad.apply_button_action` delegates to it too, so the arm gate exists in
+exactly one place. Behavior is identical; existing tests must still pass.
 
 ## Window layout
 
