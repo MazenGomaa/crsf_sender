@@ -75,8 +75,25 @@ class KeyCaptureButton(QPushButton):
             self.set_name(old)
 
 
+_VALUE_A_TIP = ("Target value in µs (988–2012).\n"
+                "set / axis actions: the value the channel is driven to.\n"
+                "toggle: the FIRST of the two values to flip between.\n"
+                "Unused (grayed out) for center and quit.")
+_VALUE_B_TIP = ("SECOND toggle value in µs (988–2012).\n"
+                "Only used by 'toggle' — the channel flips between "
+                "Value 1 and Value 2.")
+
+
+def _update_value_fields(kind, ch, va, vb):
+    """Enable only the fields the selected action actually uses."""
+    ch.setEnabled(kind != "quit")
+    va.setEnabled(kind in ("axis_hold", "axis_ramp", "axis_ramp_center",
+                           "set", "toggle"))
+    vb.setEnabled(kind == "toggle")
+
+
 class KeymapTab(QWidget):
-    COLS = ("Key", "Action", "Channel", "Value A", "Value B", "Delete")
+    COLS = ("Key", "Action", "Channel", "Value (µs)", "Toggle 2nd (µs)", "Delete")
 
     template_applied = Signal(dict, str)   # bindings, template name
     bindings_edited = Signal(dict)
@@ -172,7 +189,6 @@ class KeymapTab(QWidget):
         combo = QComboBox()
         combo.addItems(ACTIONS)
         combo.setCurrentText(action[0])
-        combo.currentTextChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 1, combo)
 
         ch = channel_combo(action[1] if len(action) > 1 else 1,
@@ -183,6 +199,7 @@ class KeymapTab(QWidget):
         va.setRange(988, 2012)
         va.setValue(action[2] if len(action) > 2 else 1500)
         va.setAlignment(Qt.AlignCenter)
+        va.setToolTip(_VALUE_A_TIP)
         va.valueChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 3, va)
 
@@ -190,8 +207,14 @@ class KeymapTab(QWidget):
         vb.setRange(988, 2012)
         vb.setValue(action[3] if len(action) > 3 else 2000)
         vb.setAlignment(Qt.AlignCenter)
+        vb.setToolTip(_VALUE_B_TIP)
         vb.valueChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 4, vb)
+
+        _update_value_fields(action[0], ch, va, vb)
+        combo.currentTextChanged.connect(
+            lambda kind, c=ch, a=va, b=vb: (_update_value_fields(kind, c, a, b),
+                                            self._emit_edited()))
 
         rm = QPushButton("✕")
         rm.clicked.connect(lambda _=False, b=rm: self._remove_row_of(b))

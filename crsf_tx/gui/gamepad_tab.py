@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (
 
 from .. import config
 from . import templates
-from .keymap_tab import channel_combo
+from .keymap_tab import channel_combo, _update_value_fields, \
+    _VALUE_A_TIP, _VALUE_B_TIP
 
 AXIS_TYPES = ["proportional", "ramp"]
 BUTTON_ACTIONS = ["set", "toggle", "center", "quit"]
@@ -98,7 +99,8 @@ class GamepadCaptureDialog(QDialog):
 
 class GamepadTab(QWidget):
     AXIS_COLS = ("Axis", "Channel", "Type", "Invert", "Delete")
-    BTN_COLS = ("Button", "Action", "Channel", "Value A", "Value B", "Delete")
+    BTN_COLS = ("Button", "Action", "Channel", "Value (µs)",
+                "Toggle 2nd (µs)", "Delete")
 
     template_applied = Signal(dict, str)
     mapping_edited = Signal(dict)
@@ -265,7 +267,6 @@ class GamepadTab(QWidget):
         self._buttons.setCellWidget(row, 0, w_idx)
         w_act = QComboBox(); w_act.addItems(BUTTON_ACTIONS)
         w_act.setCurrentText(action[0])
-        w_act.currentTextChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 1, w_act)
         w_ch = channel_combo(action[1] if len(action) > 1 else 1,
                              self._emit_edited)
@@ -273,13 +274,19 @@ class GamepadTab(QWidget):
         w_va = QSpinBox(); w_va.setRange(988, 2012)
         w_va.setValue(action[2] if len(action) > 2 else 1500)
         w_va.setAlignment(Qt.AlignCenter)
+        w_va.setToolTip(_VALUE_A_TIP)
         w_va.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 3, w_va)
         w_vb = QSpinBox(); w_vb.setRange(988, 2012)
         w_vb.setValue(action[3] if len(action) > 3 else 2000)
         w_vb.setAlignment(Qt.AlignCenter)
+        w_vb.setToolTip(_VALUE_B_TIP)
         w_vb.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 4, w_vb)
+        _update_value_fields(action[0], w_ch, w_va, w_vb)
+        w_act.currentTextChanged.connect(
+            lambda kind, c=w_ch, a=w_va, b=w_vb: (
+                _update_value_fields(kind, c, a, b), self._emit_edited()))
         rm = QPushButton("✕")
         rm.clicked.connect(lambda _=False, b=rm: self._remove_row(self._buttons, 5, b))
         self._buttons.setCellWidget(row, 5, rm)
