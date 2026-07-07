@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QToolBar, QComboBox,
     QPushButton, QCheckBox, QLabel, QMessageBox, QInputDialog, QVBoxLayout,
+    QSizePolicy,
 )
 import serial.tools.list_ports
 
@@ -46,6 +47,8 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         super().__init__(parent)
         self.setWindowTitle("crsf_sender")
         self.resize(760, 640)
+        # Below this the toolbar starts hiding items in the overflow chevron.
+        self.setMinimumSize(720, 420)
 
         self._ui_state = {k: settings_data[k] for k in settings.UI_KEYS
                           if k in settings_data}
@@ -91,6 +94,9 @@ class MainWindow(FlightKeyMixin, QMainWindow):
 
         tb.addWidget(QLabel(" Port: "))
         self._port_combo = QComboBox()
+        # Device descriptions are long; cap the width (full text stays
+        # visible in the dropdown list) so the toolbar fits at 720px.
+        self._port_combo.setMaximumWidth(210)
         tb.addWidget(self._port_combo)
         refresh = QPushButton("⟳")
         refresh.setFixedWidth(28)
@@ -128,13 +134,6 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._viewer_combo.activated.connect(self._on_viewer_kind_selected)
         tb.addWidget(self._viewer_combo)
 
-        self._debug_check = QCheckBox("Debug")
-        self._debug_check.setChecked(bool(self._ui_state.get("debug_panel_open",
-                                                             False)))
-        self._debug_check.setFocusPolicy(Qt.NoFocus)
-        self._debug_check.toggled.connect(self._on_debug_toggled)
-        tb.addWidget(self._debug_check)
-
         # NoFocus on the buttons: a focused button would swallow Space (and
         # worse, Space would CLICK it) while flight keys are active. Mouse
         # clicks still work with NoFocus.
@@ -148,6 +147,19 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._reopen_btn.clicked.connect(self._reopen_viewer)
         self._reopen_btn.setVisible(False)
         tb.addWidget(self._reopen_btn)
+
+        # Expanding spacer pushes Debug to the far right of the ribbon.
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(spacer)
+
+        self._debug_check = QCheckBox("Debug")
+        self._debug_check.setChecked(bool(self._ui_state.get("debug_panel_open",
+                                                             False)))
+        self._debug_check.setFocusPolicy(Qt.NoFocus)
+        self._debug_check.setStyleSheet("QCheckBox { margin: 0 8px; }")
+        self._debug_check.toggled.connect(self._on_debug_toggled)
+        tb.addWidget(self._debug_check)
 
         self._refresh_ports()
 
