@@ -16,6 +16,7 @@ import traceback
 
 from .crsf_protocol import CRSF_MIN, CRSF_MID, CRSF_MAX, us_to_crsf
 from . import config
+from .control import dispatch_action
 
 
 def apply_deadzone(value, deadzone):
@@ -46,37 +47,10 @@ def ramp_integrate(axis_value, current_float, invert, deadzone, dt):
 
 def apply_button_action(state, action, monitor, stop_event):
     """Apply a button action to ChannelState. Same grammar as keyboard bindings."""
-    kind = action[0]
-    if kind == "quit":
+    if action[0] == "quit":
         stop_event.set()
         return
-    if kind == "set":
-        ch, val = action[1], action[2]
-        is_arm_channel = (ch == config.ARM_CHANNEL)
-        is_arming = is_arm_channel and (val == config.ARM_VALUE)
-        if is_arming and config.REQUIRE_LINK_FOR_ARM:
-            link_ok = monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S)
-            handshake_ok = monitor.get_status()["radio_id_count"] > 0
-            if not (link_ok and handshake_ok):
-                sys.stderr.write(
-                    "\n[ARM BLOCKED] link not healthy "
-                    f"(link_alive={link_ok}, radio_id_seen={handshake_ok}). "
-                    "Arm refused.\n")
-                return
-        state.set_us(ch, val)
-        if is_arm_channel and val != config.ARM_VALUE:
-            state.set_us(3, 988)
-        return
-    if kind == "center":
-        state.set_us(action[1], 1500)
-        return
-    if kind == "toggle":
-        _, ch, a, b = action
-        cur = state.get_crsf(ch)
-        ta, tb = us_to_crsf(a), us_to_crsf(b)
-        new = tb if abs(cur - ta) < abs(cur - tb) else ta
-        state.set_crsf(ch, new)
-        return
+    dispatch_action(action, state, monitor)
 
 
 class GamepadPoller:

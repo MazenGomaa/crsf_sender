@@ -41,6 +41,44 @@ def key_to_name(key):
     return None
 
 
+def dispatch_action(action, state, monitor):
+    """Apply a tap action (set / center / toggle) to the channel state.
+
+    Shared by the pynput keyboard path, the gamepad button path, and the GUI
+    key path so the arm gate and the disarm-forces-throttle rule exist in
+    exactly one place. Returns True if the action kind was handled here;
+    axis kinds and "quit" are the caller's responsibility (returns False).
+    """
+    kind = action[0]
+    if kind == "set":
+        ch, val = action[1], action[2]
+        is_arm_channel = (ch == config.ARM_CHANNEL)
+        is_arming = is_arm_channel and (val == config.ARM_VALUE)
+        if is_arming and config.REQUIRE_LINK_FOR_ARM:
+            link_ok = monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S)
+            handshake_ok = monitor.get_status()["radio_id_count"] > 0
+            if not (link_ok and handshake_ok):
+                sys.stderr.write(
+                    "\n[ARM BLOCKED] link not healthy "
+                    f"(link_alive={link_ok}, radio_id_seen={handshake_ok}). "
+                    "Arm refused.\n")
+                return True
+        state.set_us(ch, val)
+        if is_arm_channel and val != config.ARM_VALUE:
+            state.set_us(3, 988)
+        return True
+    if kind == "center":
+        state.set_us(action[1], 1500)
+        return True
+    if kind == "toggle":
+        _, ch, a, b = action
+        cur = state.get_crsf(ch)
+        ta, tb = us_to_crsf(a), us_to_crsf(b)
+        state.set_crsf(ch, tb if abs(cur - ta) < abs(cur - tb) else ta)
+        return True
+    return False
+
+
 def make_key_handlers(state, stop_event, bindings, monitor):
     """Build (on_press, on_release) callbacks for a pynput keyboard listener.
     Handlers translate key events into ChannelState mutations per `bindings`."""
@@ -64,37 +102,10 @@ def make_key_handlers(state, stop_event, bindings, monitor):
         if kind == "quit":
             stop_event.set()
             return False  # stops the listener
-        if kind == "set":
-            ch, val = action[1], action[2]
-            is_arm_channel = (ch == config.ARM_CHANNEL)
-            is_arming = is_arm_channel and (val == config.ARM_VALUE)
-
-            if is_arming and config.REQUIRE_LINK_FOR_ARM:
-                link_ok = monitor.is_link_alive(config.LINK_STALE_TIMEOUT_S)
-                handshake_ok = monitor.get_status()["radio_id_count"] > 0
-                if not (link_ok and handshake_ok):
-                    sys.stderr.write(
-                        "\n[ARM BLOCKED] link not healthy "
-                        f"(link_alive={link_ok}, radio_id_seen={handshake_ok}). "
-                        "Arm refused.\n")
-                    return
-
-            state.set_us(ch, val)
-            if is_arm_channel and val != config.ARM_VALUE:
-                state.set_us(3, 988)
-            return
-        if kind == "center":
-            state.set_us(action[1], 1500)
-            return
-        if kind == "toggle":
-            _, ch, a, b = action
-            cur = state.get_crsf(ch)
-            ta, tb = us_to_crsf(a), us_to_crsf(b)
-            new = tb if abs(cur - ta) < abs(cur - tb) else ta
-            state.set_crsf(ch, new)
-            return
         if kind in ("axis_hold", "axis_ramp", "axis_ramp_center"):
             state.add_held(name, action)
+            return
+        dispatch_action(action, state, monitor)
 
     @safe
     def on_release(key):
