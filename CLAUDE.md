@@ -44,6 +44,7 @@ crsf_tx/
     keymap_tab.py    — keyboard map editor (capture, add/delete, templates)
     gamepad_tab.py   — gamepad map editor (capture-by-doing, deadzone, templates)
     settings_tab.py  — curated settings form, live apply + reset-to-defaults
+    help_tab.py      — in-app reference: options, action types, settings, acronyms
     log_panel.py     — QtLogRouter (stdout/stderr → signal) + LogPanel widget
     key_capture.py   — dynamic Qt key naming, FlightKeyMixin, focus_loss_actions
     templates.py     — keymap template store (builtin / keymaps/*.json / legacy)
