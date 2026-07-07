@@ -7,7 +7,7 @@ gamepad mode the GamepadPoller keeps its maps until the next connect, so
 edits here are never applied mid-flight.
 """
 
-from PySide6.QtCore import Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QTableWidget, QSpinBox, QDoubleSpinBox, QCheckBox, QMessageBox,
@@ -19,6 +19,20 @@ from . import templates
 
 AXIS_TYPES = ["proportional", "ramp"]
 BUTTON_ACTIONS = ["set", "toggle", "center", "quit"]
+
+
+def _centered_checkbox(checked):
+    """A checkbox wrapped so it sits centered in its table cell. The wrapper
+    exposes the checkbox as `.checkbox` for collect_mapping()."""
+    host = QWidget()
+    lay = QHBoxLayout(host)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setAlignment(Qt.AlignCenter)
+    cb = QCheckBox()
+    cb.setChecked(checked)
+    lay.addWidget(cb)
+    host.checkbox = cb
+    return host
 
 
 class GamepadCaptureDialog(QDialog):
@@ -82,8 +96,8 @@ class GamepadCaptureDialog(QDialog):
 
 
 class GamepadTab(QWidget):
-    AXIS_COLS = ("Axis", "Channel", "Type", "Invert", "")
-    BTN_COLS = ("Button", "Action", "Channel", "Value A", "Value B", "")
+    AXIS_COLS = ("Axis", "Channel", "Type", "Invert", "Delete")
+    BTN_COLS = ("Button", "Action", "Channel", "Value A", "Value B", "Delete")
 
     template_applied = Signal(dict, str)
     mapping_edited = Signal(dict)
@@ -114,34 +128,51 @@ class GamepadTab(QWidget):
 
         self._hint = QLabel("editing a built-in template — use Save as… to keep changes")
         self._hint.setStyleSheet("color:#c60;")
+        self._hint.setAlignment(Qt.AlignCenter)
         self._hint.hide()
         layout.addWidget(self._hint)
 
         dz_row = QHBoxLayout()
+        dz_row.addStretch(1)
         dz_row.addWidget(QLabel("Deadzone:"))
         self._deadzone = QDoubleSpinBox()
         self._deadzone.setRange(0.0, 0.99)
         self._deadzone.setDecimals(2)
         self._deadzone.setSingleStep(0.05)
         self._deadzone.setValue(float(config.GAMEPAD_DEADZONE))
+        self._deadzone.setAlignment(Qt.AlignCenter)
         self._deadzone.valueChanged.connect(self._on_deadzone)
         dz_row.addWidget(self._deadzone)
         dz_row.addStretch(1)
         layout.addLayout(dz_row)
 
-        layout.addWidget(QLabel("Axes:"))
+        axes_title = QLabel("Axes:")
+        axes_title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(axes_title)
         self._axes = QTableWidget(0, len(self.AXIS_COLS))
         self._axes.setHorizontalHeaderLabels(self.AXIS_COLS)
         self._axes.verticalHeader().setVisible(False)
         self._axes.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self._axes)
+        self._axes.setMaximumWidth(760)
+        axes_row = QHBoxLayout()
+        axes_row.addStretch(1)
+        axes_row.addWidget(self._axes, 8)
+        axes_row.addStretch(1)
+        layout.addLayout(axes_row, 1)
 
-        layout.addWidget(QLabel("Buttons:"))
+        buttons_title = QLabel("Buttons:")
+        buttons_title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(buttons_title)
         self._buttons = QTableWidget(0, len(self.BTN_COLS))
         self._buttons.setHorizontalHeaderLabels(self.BTN_COLS)
         self._buttons.verticalHeader().setVisible(False)
         self._buttons.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self._buttons)
+        self._buttons.setMaximumWidth(880)
+        buttons_row = QHBoxLayout()
+        buttons_row.addStretch(1)
+        buttons_row.addWidget(self._buttons, 8)
+        buttons_row.addStretch(1)
+        layout.addLayout(buttons_row, 1)
 
         self._reload_template_list(select=active_template or templates.BUILTIN)
         self._template_combo.currentTextChanged.connect(self._on_template_selected)
@@ -208,17 +239,19 @@ class GamepadTab(QWidget):
         row = self._axes.rowCount()
         self._axes.insertRow(row)
         w_idx = QSpinBox(); w_idx.setRange(0, 15); w_idx.setValue(idx)
+        w_idx.setAlignment(Qt.AlignCenter)
         w_idx.valueChanged.connect(self._emit_edited)
         self._axes.setCellWidget(row, 0, w_idx)
         w_ch = QSpinBox(); w_ch.setRange(1, 16); w_ch.setValue(cfg["channel"])
+        w_ch.setAlignment(Qt.AlignCenter)
         w_ch.valueChanged.connect(self._emit_edited)
         self._axes.setCellWidget(row, 1, w_ch)
         w_type = QComboBox(); w_type.addItems(AXIS_TYPES)
         w_type.setCurrentText(cfg["type"])
         w_type.currentTextChanged.connect(self._emit_edited)
         self._axes.setCellWidget(row, 2, w_type)
-        w_inv = QCheckBox(); w_inv.setChecked(bool(cfg.get("invert", False)))
-        w_inv.toggled.connect(self._emit_edited)
+        w_inv = _centered_checkbox(bool(cfg.get("invert", False)))
+        w_inv.checkbox.toggled.connect(self._emit_edited)
         self._axes.setCellWidget(row, 3, w_inv)
         rm = QPushButton("✕")
         rm.clicked.connect(lambda _=False, b=rm: self._remove_row(self._axes, 4, b))
@@ -228,6 +261,7 @@ class GamepadTab(QWidget):
         row = self._buttons.rowCount()
         self._buttons.insertRow(row)
         w_idx = QSpinBox(); w_idx.setRange(0, 31); w_idx.setValue(idx)
+        w_idx.setAlignment(Qt.AlignCenter)
         w_idx.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 0, w_idx)
         w_act = QComboBox(); w_act.addItems(BUTTON_ACTIONS)
@@ -236,14 +270,17 @@ class GamepadTab(QWidget):
         self._buttons.setCellWidget(row, 1, w_act)
         w_ch = QSpinBox(); w_ch.setRange(1, 16)
         w_ch.setValue(action[1] if len(action) > 1 else 1)
+        w_ch.setAlignment(Qt.AlignCenter)
         w_ch.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 2, w_ch)
         w_va = QSpinBox(); w_va.setRange(988, 2012)
         w_va.setValue(action[2] if len(action) > 2 else 1500)
+        w_va.setAlignment(Qt.AlignCenter)
         w_va.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 3, w_va)
         w_vb = QSpinBox(); w_vb.setRange(988, 2012)
         w_vb.setValue(action[3] if len(action) > 3 else 2000)
+        w_vb.setAlignment(Qt.AlignCenter)
         w_vb.valueChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 4, w_vb)
         rm = QPushButton("✕")
@@ -285,7 +322,7 @@ class GamepadTab(QWidget):
             idx = self._axes.cellWidget(row, 0).value()
             axes[idx] = {"channel": self._axes.cellWidget(row, 1).value(),
                          "type": self._axes.cellWidget(row, 2).currentText(),
-                         "invert": self._axes.cellWidget(row, 3).isChecked()}
+                         "invert": self._axes.cellWidget(row, 3).checkbox.isChecked()}
         buttons = {}
         for row in range(self._buttons.rowCount()):
             idx = self._buttons.cellWidget(row, 0).value()

@@ -5,7 +5,7 @@ Editing rules mirror config._validate_binding exactly: channel 1-16, us
 file; built-ins are read-only (a hint label points at Save as…).
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QTableWidget, QSpinBox, QMessageBox, QInputDialog, QHeaderView,
@@ -61,7 +61,7 @@ class KeyCaptureButton(QPushButton):
 
 
 class KeymapTab(QWidget):
-    COLS = ("Key", "Action", "Channel", "Value A", "Value B", "")
+    COLS = ("Key", "Action", "Channel", "Value A", "Value B", "Delete")
 
     template_applied = Signal(dict, str)   # bindings, template name
     bindings_edited = Signal(dict)
@@ -85,6 +85,7 @@ class KeymapTab(QWidget):
 
         self._hint = QLabel("editing a built-in template — use Save as… to keep changes")
         self._hint.setStyleSheet("color:#c60;")
+        self._hint.setAlignment(Qt.AlignCenter)
         self._hint.hide()
         layout.addWidget(self._hint)
 
@@ -92,7 +93,14 @@ class KeymapTab(QWidget):
         self._table.setHorizontalHeaderLabels(self.COLS)
         self._table.verticalHeader().setVisible(False)
         self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self._table)
+        # Cap the width and center the table so columns don't stretch
+        # edge-to-edge on wide windows.
+        self._table.setMaximumWidth(880)
+        table_row = QHBoxLayout()
+        table_row.addStretch(1)
+        table_row.addWidget(self._table, 8)
+        table_row.addStretch(1)
+        layout.addLayout(table_row, 1)
 
         self._reload_template_list(select=active_template or templates.BUILTIN)
         self._template_combo.currentTextChanged.connect(self._on_template_selected)
@@ -155,18 +163,21 @@ class KeymapTab(QWidget):
         ch = QSpinBox()
         ch.setRange(1, 16)
         ch.setValue(action[1] if len(action) > 1 else 1)
+        ch.setAlignment(Qt.AlignCenter)
         ch.valueChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 2, ch)
 
         va = QSpinBox()
         va.setRange(988, 2012)
         va.setValue(action[2] if len(action) > 2 else 1500)
+        va.setAlignment(Qt.AlignCenter)
         va.valueChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 3, va)
 
         vb = QSpinBox()
         vb.setRange(988, 2012)
         vb.setValue(action[3] if len(action) > 3 else 2000)
+        vb.setAlignment(Qt.AlignCenter)
         vb.valueChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 4, vb)
 

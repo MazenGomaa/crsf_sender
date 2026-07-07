@@ -29,6 +29,7 @@ TUNABLE_KEYS = (
 
 UI_KEYS = (
     "last_port", "last_baud", "last_mode", "last_viewer_source",
+    "last_viewer_kind",
     "active_keyboard_template", "active_gamepad_template", "debug_panel_open",
 )
 

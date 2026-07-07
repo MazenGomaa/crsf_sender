@@ -63,6 +63,10 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._worker = None
         self._active_mode = "keyboard"
         self._viewer_source = self._ui_state.get("last_viewer_source")
+        kind = self._ui_state.get("last_viewer_kind")
+        if not (isinstance(kind, int) and 0 <= kind < len(VIEWER_KINDS)):
+            kind = 0 if self._viewer_source is None else len(VIEWER_KINDS) - 1
+        self._viewer_kind = kind
         self._init_flight_keys(None, None)
 
         self._router = install_router()
@@ -113,10 +117,15 @@ class MainWindow(FlightKeyMixin, QMainWindow):
                 self._mode_combo.setCurrentIndex(i)
         tb.addWidget(self._mode_combo)
 
-        self._viewer_btn = QPushButton(
-            f"Viewer: {self._viewer_source or 'none'}")
-        self._viewer_btn.clicked.connect(self._pick_viewer_source)
-        tb.addWidget(self._viewer_btn)
+        tb.addWidget(QLabel(" Viewer: "))
+        self._viewer_combo = QComboBox()
+        self._viewer_combo.addItems(VIEWER_KINDS)
+        self._viewer_combo.setCurrentIndex(self._viewer_kind)
+        self._viewer_combo.setToolTip(self._viewer_source or "no viewer")
+        # `activated` (not currentIndexChanged) so re-picking the same kind
+        # re-opens its detail dialog, e.g. to change the URL.
+        self._viewer_combo.activated.connect(self._on_viewer_kind_selected)
+        tb.addWidget(self._viewer_combo)
 
         self._debug_check = QCheckBox("Debug")
         self._debug_check.setChecked(bool(self._ui_state.get("debug_panel_open",
@@ -189,58 +198,72 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._ui_state["debug_panel_open"] = bool(checked)
         self._save_settings()
 
-    def _pick_viewer_source(self):
-        choice, ok = QInputDialog.getItem(self, "Viewer source", "Source:",
-                                          VIEWER_KINDS, 0, False)
-        if not ok:
+    def _on_viewer_kind_selected(self, index):
+        prev_kind = self._viewer_kind
+        prev_source = self._viewer_source
+        if not self._apply_viewer_kind(index):
+            # detail dialog cancelled — restore the previous selection
+            self._viewer_source = prev_source
+            self._viewer_combo.setCurrentIndex(prev_kind)
             return
-        if choice == VIEWER_KINDS[0]:
+        self._viewer_kind = index
+        self._viewer_combo.setToolTip(self._viewer_source or "no viewer")
+        self._ui_state["last_viewer_source"] = self._viewer_source
+        self._ui_state["last_viewer_kind"] = index
+        self._save_settings()
+
+    def _apply_viewer_kind(self, index):
+        """Resolve a viewer kind into self._viewer_source (may open a detail
+        dialog). Returns False if the user cancelled."""
+        if index == 0:
             self._viewer_source = None
-        elif choice == VIEWER_KINDS[1]:
+            return True
+        if index == 1:
             cams = scan_cameras()
             if not cams:
                 QMessageBox.warning(self, "Viewer",
                                     "No USB cameras detected (or ffmpeg missing — "
                                     "run: python get_ffmpeg.py).")
-                return
+                return False
             cam, ok = QInputDialog.getItem(self, "USB camera", "Camera:",
                                            cams, 0, False)
             if not ok:
-                return
+                return False
             self._viewer_source = f"cam:{cam}"
-        elif choice == VIEWER_KINDS[2]:
+            return True
+        if index == 2:
             url, ok = QInputDialog.getText(self, "OpenHD UDP", "URL:",
                                            text=config.STREAM_URL)
             if not ok or not url.strip():
-                return
+                return False
             config.OPENHD_ENABLED = True
             _trigger_firewall_prompt(parse_stream_port(url.strip()))
             self._viewer_source = url.strip()
-        elif choice == VIEWER_KINDS[3]:
+            return True
+        if index == 3:
             url, ok = QInputDialog.getText(self, "IP camera",
                                            "rtsp:// or http:// URL:")
             if not ok or not url.strip():
-                return
+                return False
             config.OPENHD_ENABLED = False
             self._viewer_source = url.strip()
-        elif choice == VIEWER_KINDS[4]:
+            return True
+        if index == 4:
             url, ok = QInputDialog.getText(self, "Generic UDP", "URL:",
                                            text="udp://@0.0.0.0:5600")
             if not ok or not url.strip():
-                return
+                return False
             config.OPENHD_ENABLED = False
             _trigger_firewall_prompt(parse_stream_port(url.strip()))
             self._viewer_source = url.strip()
-        else:
-            url, ok = QInputDialog.getText(self, "Custom URL", "Stream URL:")
-            if not ok or not url.strip():
-                return
-            if url.strip().lower().startswith("udp://"):
-                _trigger_firewall_prompt(parse_stream_port(url.strip()))
-            self._viewer_source = url.strip()
-        self._viewer_btn.setText(f"Viewer: {self._viewer_source or 'none'}")
-        self._ui_state["last_viewer_source"] = self._viewer_source
-        self._save_settings()
+            return True
+        url, ok = QInputDialog.getText(self, "Custom URL", "Stream URL:")
+        if not ok or not url.strip():
+            return False
+        if url.strip().lower().startswith("udp://"):
+            _trigger_firewall_prompt(parse_stream_port(url.strip()))
+        self._viewer_source = url.strip()
+        return True
 
     # ------------------------------------------------------ connect / run
     def _on_connect_clicked(self):
@@ -378,7 +401,7 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._port_combo.setEnabled(enabled)
         self._baud_combo.setEnabled(enabled)
         self._mode_combo.setEnabled(enabled)
-        self._viewer_btn.setEnabled(enabled)
+        self._viewer_combo.setEnabled(enabled)
 
     # ------------------------------------------------------------- timers
     def _on_tick(self):
