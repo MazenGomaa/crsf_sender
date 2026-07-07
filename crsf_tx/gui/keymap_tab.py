@@ -13,10 +13,25 @@ from PySide6.QtWidgets import (
 
 from .. import config
 from . import templates
+from .flight_tab import CHANNEL_LABELS
 from .key_capture import qt_event_to_name, display_name
 
 ACTIONS = ["axis_ramp_center", "axis_hold", "axis_ramp", "set",
            "toggle", "center", "quit"]
+
+
+def channel_combo(value, on_change):
+    """Dropdown of all 16 channels shown as '3 (Throttle)'. currentData()
+    carries the channel number."""
+    combo = QComboBox()
+    for ch in range(1, 17):
+        label = CHANNEL_LABELS.get(ch, f"CH{ch}")
+        if " (" in label:                 # "Arm (AUX1)" -> "Arm"
+            label = label.split(" (")[0]
+        combo.addItem(f"{ch} ({label})", ch)
+    combo.setCurrentIndex(value - 1)
+    combo.currentIndexChanged.connect(on_change)
+    return combo
 
 
 class KeyCaptureButton(QPushButton):
@@ -160,11 +175,8 @@ class KeymapTab(QWidget):
         combo.currentTextChanged.connect(self._emit_edited)
         self._table.setCellWidget(row, 1, combo)
 
-        ch = QSpinBox()
-        ch.setRange(1, 16)
-        ch.setValue(action[1] if len(action) > 1 else 1)
-        ch.setAlignment(Qt.AlignCenter)
-        ch.valueChanged.connect(self._emit_edited)
+        ch = channel_combo(action[1] if len(action) > 1 else 1,
+                           self._emit_edited)
         self._table.setCellWidget(row, 2, ch)
 
         va = QSpinBox()
@@ -219,7 +231,7 @@ class KeymapTab(QWidget):
             if not key:
                 continue
             kind = self._table.cellWidget(row, 1).currentText()
-            ch = self._table.cellWidget(row, 2).value()
+            ch = self._table.cellWidget(row, 2).currentData()
             va = self._table.cellWidget(row, 3).value()
             vb = self._table.cellWidget(row, 4).value()
             if kind == "quit":

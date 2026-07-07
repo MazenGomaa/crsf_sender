@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from .. import config
 from . import templates
+from .keymap_tab import channel_combo
 
 AXIS_TYPES = ["proportional", "ramp"]
 BUTTON_ACTIONS = ["set", "toggle", "center", "quit"]
@@ -242,9 +243,7 @@ class GamepadTab(QWidget):
         w_idx.setAlignment(Qt.AlignCenter)
         w_idx.valueChanged.connect(self._emit_edited)
         self._axes.setCellWidget(row, 0, w_idx)
-        w_ch = QSpinBox(); w_ch.setRange(1, 16); w_ch.setValue(cfg["channel"])
-        w_ch.setAlignment(Qt.AlignCenter)
-        w_ch.valueChanged.connect(self._emit_edited)
+        w_ch = channel_combo(cfg["channel"], self._emit_edited)
         self._axes.setCellWidget(row, 1, w_ch)
         w_type = QComboBox(); w_type.addItems(AXIS_TYPES)
         w_type.setCurrentText(cfg["type"])
@@ -268,10 +267,8 @@ class GamepadTab(QWidget):
         w_act.setCurrentText(action[0])
         w_act.currentTextChanged.connect(self._emit_edited)
         self._buttons.setCellWidget(row, 1, w_act)
-        w_ch = QSpinBox(); w_ch.setRange(1, 16)
-        w_ch.setValue(action[1] if len(action) > 1 else 1)
-        w_ch.setAlignment(Qt.AlignCenter)
-        w_ch.valueChanged.connect(self._emit_edited)
+        w_ch = channel_combo(action[1] if len(action) > 1 else 1,
+                             self._emit_edited)
         self._buttons.setCellWidget(row, 2, w_ch)
         w_va = QSpinBox(); w_va.setRange(988, 2012)
         w_va.setValue(action[2] if len(action) > 2 else 1500)
@@ -320,14 +317,14 @@ class GamepadTab(QWidget):
         axes = {}
         for row in range(self._axes.rowCount()):
             idx = self._axes.cellWidget(row, 0).value()
-            axes[idx] = {"channel": self._axes.cellWidget(row, 1).value(),
+            axes[idx] = {"channel": self._axes.cellWidget(row, 1).currentData(),
                          "type": self._axes.cellWidget(row, 2).currentText(),
                          "invert": self._axes.cellWidget(row, 3).checkbox.isChecked()}
         buttons = {}
         for row in range(self._buttons.rowCount()):
             idx = self._buttons.cellWidget(row, 0).value()
             kind = self._buttons.cellWidget(row, 1).currentText()
-            ch = self._buttons.cellWidget(row, 2).value()
+            ch = self._buttons.cellWidget(row, 2).currentData()
             va = self._buttons.cellWidget(row, 3).value()
             vb = self._buttons.cellWidget(row, 4).value()
             if kind == "quit":
