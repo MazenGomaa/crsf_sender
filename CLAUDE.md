@@ -68,6 +68,12 @@ python run.py
 | `ENABLE_VIEWER` | `True` | Master switch for ffplay viewer |
 | `REQUIRE_LINK_FOR_ARM` | `True` | Block arming unless link healthy |
 
+## GUI Settings and Templates (Settings tab)
+
+`crsf_tx/settings.py` defines the curated subset of `config.py` the Settings tab can edit (`TUNABLE_KEYS`): stick rates (`THROTTLE_STEP_PER_SEC`, `STICK_RAMP_UP/DOWN_PER_SEC`, `STICK_DEFLECTION`, `GAMEPAD_DEADZONE`), safety (`REQUIRE_LINK_FOR_ARM`, `MAX_HOLD_S`, `LINK_STALE_TIMEOUT_S`), connection (`ENABLE_ESP32_RESET`, `DEFAULT_RUN_RATE_HZ`), and video (`ENABLE_VIEWER`, `STREAM_URL`, `OPENHD_ENABLED`, `OPENHD_GROUND_IP`, `STREAM_DISPLAY_WIDTH/HEIGHT`). Everything else in `config.py` (arm channel/value, startup values, protocol timings) is intentionally code-only.
+
+Keymap templates (`crsf_tx/gui/templates.py`) are the built-in "Default Mode 2" (from `config.DEFAULT_KEY_BINDINGS` / `DEFAULT_GAMEPAD_*`, captured before any legacy JSON override), user profiles under `keymaps/keyboard/*.json` and `keymaps/gamepad/*.json`, and legacy root `keybindings.json` / `gamepad_mapping.json` shown as "Custom (legacy)".
+
 ## Telemetry Tiers
 
 1. Channel echo — always available (RC channel values being sent)
@@ -83,6 +89,7 @@ python -m pytest tests/ -v
 ## Dependencies
 
 - `pyserial` — serial communication with ESP32
-- `pynput` — keyboard input (keyboard mode)
-- `pygame` — gamepad input only
+- `pynput` — keyboard input (legacy CLI path only; the GUI's `crsf_tx/gui/key_capture.py` drives keys via Qt directly, no pynput)
+- `pygame` — gamepad input
+- `PySide6` — GUI window, widgets, QThread workers
 - `ffmpeg` + `ffplay` (optional) — video display; run `python get_ffmpeg.py` to download, or place in project root

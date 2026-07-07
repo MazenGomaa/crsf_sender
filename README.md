@@ -11,7 +11,7 @@ This is the `ctlGUI` branch: the app opens a single PySide6 window instead of th
 - **Keyboard & Gamepad control** — smooth stick ramps, configurable key bindings
 - **CRSF/ExpressLRS** — 16-channel RC protocol, auto-negotiated update rate
 - **Video viewer** — USB cameras, OpenHD UDP/RTP, RTSP, generic streams via ffplay (SDL2 hardware-accelerated)
-- **CRSF Telemetry** — link stats (RSSI, LQ, SNR), battery, GPS, attitude, flight mode displayed in terminal
+- **CRSF Telemetry** — link stats (RSSI, LQ, SNR), battery, GPS, attitude, flight mode displayed in the Flight tab
 - **Pre-arm safety gate** — arming blocked unless radio link is alive
 - **Stuck-stick watchdog** — auto-centers axes if key-release is missed
 - **Cross-platform** — Windows and Linux
@@ -81,21 +81,22 @@ Supported video sources:
 | 3 | AUX4 toggle |
 | Esc | Quit |
 
-Custom bindings: create `keybindings.json` in the project root. See `config.py` for the action grammar.
+Edit bindings in the Keyboard Map tab (capture a key, save as a named profile), or drop a legacy `keybindings.json` in the project root — it shows up as "Custom (legacy)" in the template dropdown. See `config.py` for the action grammar.
 
 ## Gamepad
 
 Supports any SDL2-compatible gamepad (PS4, PS5, Xbox, etc.). Mode 2 layout by default.
 
-Custom mappings: create `gamepad_mapping.json` in the project root. See `config.py` for the axis/button schema.
+Edit mappings in the Gamepad Map tab (detect an axis/button by moving it, save as a named profile), or drop a legacy `gamepad_mapping.json` in the project root. See `config.py` for the axis/button schema.
 
 ## Dependencies
 
 | Package | Purpose |
 |---------|---------|
 | `pyserial` | Serial communication with ESP32 |
-| `pynput` | Keyboard input (keyboard mode) |
-| `pygame` | Gamepad input only |
+| `pynput` | Keyboard input (legacy CLI path only; the GUI uses Qt directly) |
+| `pygame` | Gamepad input |
+| `PySide6` | GUI window, widgets, threading |
 | `ffmpeg` + `ffplay` | Video display (optional) |
 
 ## Building Standalone Executable
@@ -111,7 +112,7 @@ chmod +x build.sh
 ./build.sh
 ```
 
-Output is in `dist/crsf_sender/`. If `ffmpeg.exe` and `ffplay.exe` are in the project root, they are bundled automatically.
+Output is in `dist/crsf_sender/`. If `ffmpeg.exe` and `ffplay.exe` are in the project root, they are bundled automatically. The build is `--windowed` (no console) — everything that used to print to a terminal shows up in the Debug log panel instead.
 
 ## Tests
 
