@@ -333,6 +333,13 @@ ALL_AXIS_RAMP_CENTER_CHANNELS = frozenset(
     a[1] for a in KEY_BINDINGS.values() if a[0] == "axis_ramp_center"
 )
 
+# Pristine defaults, captured BEFORE any legacy keybindings.json /
+# gamepad_mapping.json override below — the GUI's built-in template source.
+DEFAULT_KEY_BINDINGS = dict(KEY_BINDINGS)
+DEFAULT_GAMEPAD_AXIS_MAP = {k: dict(v) for k, v in GAMEPAD_AXIS_MAP.items()}
+DEFAULT_GAMEPAD_BUTTON_MAP = dict(GAMEPAD_BUTTON_MAP)
+DEFAULT_GAMEPAD_DEADZONE = GAMEPAD_DEADZONE
+
 # Load custom bindings at module init (if file exists).
 _custom = load_keybindings("keybindings.json")
 if _custom is not None:
