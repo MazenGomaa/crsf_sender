@@ -32,6 +32,7 @@ from .flight_tab import FlightTab
 from .keymap_tab import KeymapTab
 from .gamepad_tab import GamepadTab
 from .settings_tab import SettingsTab
+from .help_tab import HelpTab
 from .log_panel import LogPanel, install_router
 from .workers import ConnectWorker
 
@@ -174,10 +175,12 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._gamepad_tab = GamepadTab(
             active_template=self._ui_state.get("active_gamepad_template"))
         self._settings_tab = SettingsTab()
+        self._help_tab = HelpTab()
         self._tabs.addTab(self._flight_tab, "Flight")
         self._tabs.addTab(self._keymap_tab, "Keyboard Map")
         self._tabs.addTab(self._gamepad_tab, "Gamepad Map")
         self._tabs.addTab(self._settings_tab, "Settings")
+        self._tabs.addTab(self._help_tab, "Help")
         # Arrow keys must fly the drone, never switch tabs: without NoFocus a
         # focused QTabBar consumes Left/Right before keyPressEvent sees them.
         self._tabs.tabBar().setFocusPolicy(Qt.NoFocus)
