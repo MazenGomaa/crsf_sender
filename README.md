@@ -4,6 +4,8 @@ Standalone laptop-based drone RC control: keyboard or gamepad input drives a CRS
 
 No detection, no OpenCV, no YOLO. Pure control.
 
+This is the `ctlGUI` branch: the app opens a single PySide6 window instead of the terminal menus.
+
 ## Features
 
 - **Keyboard & Gamepad control** — smooth stick ramps, configurable key bindings
@@ -23,11 +25,33 @@ python run.py
 Missing dependencies are installed automatically on first run. Or install manually:
 
 ```bash
-pip install pyserial pynput pygame
+pip install pyserial pynput pygame PySide6
 python -m crsf_tx
 ```
 
-Follow the prompts: serial port, baud rate, mode, input method, video source, resolution.
+The window opens with a toolbar: pick the serial port, baud rate, mode, and viewer source, then click Connect.
+
+## GUI (ctlGUI branch)
+
+One window, four tabs:
+
+- **Flight** — live channel bars (CH1-12, more if mapped) with each channel's
+  current keyboard keys and gamepad controls, telemetry strip (RSSI/LQ/SNR,
+  battery, flight mode), ARM/link status. Keyboard control is active only on
+  this tab; switching away or losing window focus clears held keys and
+  centers the sticks (throttle holds).
+- **Keyboard Map / Gamepad Map** — template dropdown (built-in "Default
+  Mode 2", your saved profiles under `keymaps/`, plus legacy
+  `keybindings.json` / `gamepad_mapping.json` as "Custom (legacy)").
+  "Add keymap" captures a key (or detects a moved axis / pressed button),
+  "Save as…" stores a named profile. Built-ins are read-only.
+- **Settings** — stick rates, safety toggles, connection and viewer options.
+  Changes apply immediately and persist to `settings.json`.
+
+The Debug toolbar toggle opens the log panel (everything that used to print
+to the terminal). Video still opens in the separate ffplay window when a
+viewer source is selected. Gamepad map changes take effect on the next
+connect.
 
 ## Video Viewer
 

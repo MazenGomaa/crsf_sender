@@ -6,49 +6,58 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.
 
+This is the `ctlGUI` branch: `run.py` opens a single PySide6 window instead of the CLI's terminal menus. `master` keeps the CLI; `cli.py`/`modes.py` remain in this tree but are unwired on this branch.
+
 ## Architecture
 
 ```
-Main thread (terminal telemetry)   CRSFSender thread       GamepadPoller thread
-────────────────────────────────   ──────────────────       ────────────────────
-startup menus                      tight loop @ module Hz   poll at 100Hz
-terminal status line               apply_held() for sticks  proportional axes
-wait for stop_event                write CRSF frame         ramp throttle
-                                                            button actions
-
-FFplay subprocess (optional)
-────────────────────────────
-hardware-accelerated video window
-cameras via dshow/v4l2
-network streams via SDP/URL
+Qt Main thread (GUI)       CRSFSender thread      LinkMonitor thread   GamepadPoller thread
+────────────────────       ─────────────────      ──────────────────   ────────────────────
+PySide6 event loop         run_crsf_sender()      parse RX frames      pygame poll @100Hz
+key events (Flight tab)    apply_held + frame TX  telemetry dict       (gamepad mode only)
+30Hz QTimer -> widgets     @ negotiated rate      link-alive flag      ffplay = subprocess
 ```
 
-Display and control are fully decoupled. Keyboard uses pynput; gamepad uses pygame. Video uses ffplay (hardware-accelerated SDL2 window). Telemetry is always shown in the terminal.
+Display and control are fully decoupled. Qt drives keyboard input directly (no pynput in the GUI path); gamepad uses pygame. Video uses ffplay (hardware-accelerated SDL2 window, separate from the main window). Telemetry is shown in the Flight tab.
 
 ## Package Structure
 
 ```
 crsf_tx/
   __init__.py        — package metadata, __version__
-  __main__.py        — entry point (python -m crsf_tx)
+  __main__.py        — entry point (python -m crsf_tx → GUI)
   config.py          — all user-tunable settings + key bindings + derived constants
   crsf_protocol.py   — CRSF wire protocol + telemetry frame parsers. Zero deps.
   channel_state.py   — thread-safe RC channel state + ramp accumulator
   serial_link.py     — ESP32 reset + background telemetry monitor
-  control.py         — input handling, apply_held, send loop
+  control.py         — input handling, apply_held, send loop, dispatch_action
   gamepad.py         — gamepad/joystick input via pygame
   viewer.py          — ffplay subprocess launcher + OpenHD registration
-  modes.py           — keyboard/gamepad/test/handshake modes + terminal telemetry
-  cli.py             — interactive startup menus
-  app.py             — main() that wires everything together
+  modes.py           — keyboard/gamepad/test/handshake modes (CLI fallback, unwired here)
+  cli.py             — interactive startup menus (CLI fallback, unwired here)
+  app.py             — main() (CLI) and main_gui() (GUI) wiring
+  settings.py        — settings.json load/apply/save (curated config overrides + ui-state)
+  gui/
+    __init__.py      — GUI subpackage
+    main_window.py   — MainWindow, SETUP→CONNECTING→FLIGHT, toolbar, tabs, teardown
+    flight_tab.py    — channel bars + per-channel binding labels + telemetry strip
+    keymap_tab.py    — keyboard map editor (capture, add/delete, templates)
+    gamepad_tab.py   — gamepad map editor (capture-by-doing, deadzone, templates)
+    settings_tab.py  — curated settings form, live apply + reset-to-defaults
+    log_panel.py     — QtLogRouter (stdout/stderr → signal) + LogPanel widget
+    key_capture.py   — dynamic Qt key naming, FlightKeyMixin, focus_loss_actions
+    templates.py     — keymap template store (builtin / keymaps/*.json / legacy)
+    workers.py       — ConnectWorker QThread
 ```
 
 ## Running
 
 ```bash
-pip install pyserial pynput pygame
-python -m crsf_tx
+pip install pyserial pynput pygame PySide6
+python run.py
 ```
+
+`python run.py` (or `python -m crsf_tx`) opens the GUI. Persistence: `settings.json` and `keymaps/<kind>/<name>.json`, both next to the executable (repo root in dev).
 
 ## Key Configuration (crsf_tx/config.py)
 

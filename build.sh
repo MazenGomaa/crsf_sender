@@ -24,7 +24,7 @@ EXTRA_DATA=""
 
 python3 -m PyInstaller \
     --onedir \
-    --console \
+    --windowed \
     --hidden-import pynput.keyboard._xorg \
     --hidden-import pynput.mouse._xorg \
     --hidden-import pygame \

@@ -8,3 +8,6 @@ ffplay.exe
 ffplay
 bin/ffmpeg*
 bin/ffplay*
+settings.json
+keymaps/
+graphify-out/
