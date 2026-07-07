@@ -11,7 +11,7 @@ import sys
 import time
 import threading
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QToolBar, QComboBox,
     QPushButton, QCheckBox, QLabel, QMessageBox, QInputDialog, QVBoxLayout,
@@ -94,6 +94,7 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         tb.addWidget(self._port_combo)
         refresh = QPushButton("⟳")
         refresh.setFixedWidth(28)
+        refresh.setFocusPolicy(Qt.NoFocus)
         refresh.clicked.connect(self._refresh_ports)
         tb.addWidget(refresh)
 
@@ -130,14 +131,20 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._debug_check = QCheckBox("Debug")
         self._debug_check.setChecked(bool(self._ui_state.get("debug_panel_open",
                                                              False)))
+        self._debug_check.setFocusPolicy(Qt.NoFocus)
         self._debug_check.toggled.connect(self._on_debug_toggled)
         tb.addWidget(self._debug_check)
 
+        # NoFocus on the buttons: a focused button would swallow Space (and
+        # worse, Space would CLICK it) while flight keys are active. Mouse
+        # clicks still work with NoFocus.
         self._connect_btn = QPushButton("Connect")
+        self._connect_btn.setFocusPolicy(Qt.NoFocus)
         self._connect_btn.clicked.connect(self._on_connect_clicked)
         tb.addWidget(self._connect_btn)
 
         self._reopen_btn = QPushButton("Reopen viewer")
+        self._reopen_btn.setFocusPolicy(Qt.NoFocus)
         self._reopen_btn.clicked.connect(self._reopen_viewer)
         self._reopen_btn.setVisible(False)
         tb.addWidget(self._reopen_btn)
@@ -159,6 +166,9 @@ class MainWindow(FlightKeyMixin, QMainWindow):
         self._tabs.addTab(self._keymap_tab, "Keyboard Map")
         self._tabs.addTab(self._gamepad_tab, "Gamepad Map")
         self._tabs.addTab(self._settings_tab, "Settings")
+        # Arrow keys must fly the drone, never switch tabs: without NoFocus a
+        # focused QTabBar consumes Left/Right before keyPressEvent sees them.
+        self._tabs.tabBar().setFocusPolicy(Qt.NoFocus)
         self._tabs.currentChanged.connect(self._update_key_capture)
         layout.addWidget(self._tabs, 1)
 
@@ -444,7 +454,11 @@ class MainWindow(FlightKeyMixin, QMainWindow):
                   and self._active_mode == "keyboard"
                   and self._tabs.currentWidget() is self._flight_tab)
         self._set_flight_keys_active(active)
-        if not active:
+        if active:
+            # Pull focus off any child widget so every key event reaches
+            # keyPressEvent instead of being consumed by a combo/table/button.
+            self.setFocus(Qt.OtherFocusReason)
+        else:
             self._flight_tab.set_focus_lost(False)
 
     def _on_focus_lost(self, lost):
