@@ -11,3 +11,6 @@ bin/ffplay*
 settings.json
 keymaps/
 graphify-out/
+dist/
+build/
+*.spec
