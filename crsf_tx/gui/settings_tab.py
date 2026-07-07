@@ -4,10 +4,10 @@ Each edit applies to the live config module immediately and emits changed();
 MainWindow persists to settings.json. Excluded config constants stay code-only.
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QFormLayout, QGroupBox, QCheckBox, QSpinBox,
-    QDoubleSpinBox, QLineEdit, QPushButton,
+    QDoubleSpinBox, QLineEdit, QPushButton, QScrollArea, QFrame,
 )
 
 from .. import config, settings
@@ -47,7 +47,14 @@ class SettingsTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._widgets = {}
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setFocusPolicy(Qt.NoFocus)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         for group_name, fields in FIELDS:
             box = QGroupBox(group_name)
             form = QFormLayout(box)
@@ -59,6 +66,8 @@ class SettingsTab(QWidget):
             form.addRow("", reset)
             layout.addWidget(box)
         layout.addStretch(1)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
 
     def _make_widget(self, key, kind, lo, hi):
         value = getattr(config, key)

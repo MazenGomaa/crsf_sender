@@ -9,6 +9,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QLabel, QProgressBar, QGridLayout, QVBoxLayout,
+    QScrollArea, QFrame,
 )
 
 from .. import config
@@ -86,7 +87,16 @@ class _ChannelRow:
 class FlightTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        # NoFocus: a focused scroll area would consume the arrow keys that
+        # are supposed to fly the drone. Wheel/scrollbar still work.
+        scroll.setFocusPolicy(Qt.NoFocus)
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         self._banner = QLabel("FOCUS LOST — held keys cleared, sticks centered")
         self._banner.setStyleSheet(
@@ -108,6 +118,9 @@ class FlightTab(QWidget):
         self._status.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._status)
         layout.addStretch(1)
+
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
 
         self._rows = {}
         self.rebuild_rows()
