@@ -1,9 +1,5 @@
 # crsf_sender
 
-Standalone laptop-based drone RC control: keyboard or gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional hardware-accelerated video viewer (ffplay) for FPV drones with cameras.
-
-No detection, no OpenCV, no YOLO. Pure control.
-
 This is the `ctlGUI` branch: the app opens a single PySide6 window instead of the terminal menus.
 
 ## Features
