@@ -3,7 +3,7 @@
 > **Note:** This project was built by [Claude](https://claude.com/claude-code) (Anthropic's Claude Code), working iteratively with the project owner across design, implementation, review, and fixes.
 
 
-Standalone laptop-based drone RC control: keyboard or gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional hardware-accelerated video viewer (ffplay) for FPV drones with cameras.
+Standalone laptop-based RC control app: keyboard or gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional hardware-accelerated video viewer (ffplay) for control with cameras.
 
 No detection, no OpenCV, no YOLO. Pure control.
 
