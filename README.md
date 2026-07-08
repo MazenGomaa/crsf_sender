@@ -5,6 +5,8 @@
 
 Standalone laptop-based RC control app: keyboard or gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional hardware-accelerated video viewer (ffplay) for control with cameras.
 
+With GUI Branch at ctlGUI.
+
 ## Features
 
 - **Keyboard & Gamepad control** — smooth stick ramps, configurable key bindings
