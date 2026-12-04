@@ -51,6 +51,17 @@ crsf_tx/
     workers.py       — ConnectWorker QThread
 ```
 
+## Design History (docs/superpowers/)
+
+Each feature has a design spec (`specs/`, the why and what) and an implementation plan (`plans/`, task-by-task how). Read the relevant spec before changing a feature's behavior.
+
+| Date | Spec | Plan | What it covers |
+|---|---|---|---|
+| 2026-07-01 | `specs/2026-07-01-crsf_sender-design.md` | `plans/2026-07-01-crsf_sender.md` | Smooth stick ramping + custom key bindings |
+| 2026-07-01 | `specs/2026-07-01-gamepad-design.md` | `plans/2026-07-01-gamepad.md` | Gamepad input via pygame, mapping, deadzone |
+| 2026-07-02 | `specs/2026-07-02-crsf_sender-separation-design.md` | `plans/2026-07-02-crsf_sender-separation.md` | Split from the `the original project` repo: control only, no OpenCV/YOLO |
+| 2026-07-06/07 | `specs/2026-07-06-ctlgui-design.md` | `plans/2026-07-07-ctlgui.md` | `ctlGUI` branch: PySide6 single-window GUI, settings, keymap templates |
+
 ## Running
 
 ```bash
@@ -58,7 +69,7 @@ pip install pyserial pynput pygame PySide6
 python run.py
 ```
 
-`python run.py` (or `python -m crsf_tx`) opens the GUI. Persistence: `settings.json` and `keymaps/<kind>/<name>.json`, both next to the executable (repo root in dev).
+`python run.py` (or `python -m crsf_tx`) opens the GUI. Persistence: `settings.json` and `keymaps/<kind>/<name>.json`, both next to the executable (repo root in dev). Both are tracked in git on this branch (along with `crsf_sender.spec`) so a fresh clone restores the owner's working state; commit changes to them deliberately.
 
 ## Key Configuration (crsf_tx/config.py)
 
