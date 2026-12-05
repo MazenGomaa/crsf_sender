@@ -1,7 +1,10 @@
 """
 app — the entrypoint that wires the pieces together.
 
-Flow: pick port/baud -> open+reset -> start link monitor -> handshake to learn
+Two front ends share one core: main_gui() opens the PySide6 window (the
+default), main() runs the command-line version (`--cli`).
+
+Command-line flow: pick port/baud -> open+reset -> start link monitor -> handshake to learn
 the rate -> pick mode -> run the chosen mode -> on exit, send safe-shutdown
 frames and clean up.
 """
@@ -19,6 +22,8 @@ from .modes import run_keyboard, run_test, run_handshake_only, run_gamepad
 
 
 def main():
+    """Command-line entrypoint: terminal menus and telemetry, no Qt needed."""
+    load_user_config()
     cli.banner()
 
     _winmm = None
@@ -98,21 +103,14 @@ def main():
         print("\nStopped.")
 
 
-def main_gui():
-    """GUI entrypoint (ctlGUI branch): settings + templates, then the window."""
-    _winmm = None
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            _winmm = ctypes.windll.winmm
-            _winmm.timeBeginPeriod(1)   # 1 ms timer resolution for sender pacing
-        except Exception:
-            pass
+def load_user_config():
+    """Apply settings.json and the active keyboard/gamepad templates to config.
 
-    from PySide6.QtWidgets import QApplication
+    Shared by the GUI and the command-line version so both fly with the same
+    settings and bindings. Qt-free. Returns the loaded settings dict.
+    """
     from . import settings
     from .gui import templates
-    from .gui.main_window import MainWindow
 
     data = settings.load()
     settings.apply(data)
@@ -126,6 +124,24 @@ def main_gui():
         gp = templates.load_template(templates.GAMEPAD, gp_name)
         if gp:
             templates.apply_gamepad(gp)
+    return data
+
+
+def main_gui():
+    """GUI entrypoint: settings + templates, then the window."""
+    _winmm = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            _winmm = ctypes.windll.winmm
+            _winmm.timeBeginPeriod(1)   # 1 ms timer resolution for sender pacing
+        except Exception:
+            pass
+
+    from PySide6.QtWidgets import QApplication
+    from .gui.main_window import MainWindow
+
+    data = load_user_config()
 
     app = QApplication(sys.argv)
     window = MainWindow(data)

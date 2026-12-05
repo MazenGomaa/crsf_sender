@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.
 
-This is the `ctlGUI` branch: `run.py` opens a single PySide6 window instead of the CLI's terminal menus. `master` keeps the CLI; `cli.py`/`modes.py` remain in this tree but are unwired on this branch.
+Two front ends over one core: the GUI (default, a single PySide6 window) and the command-line version (`--cli`: terminal menus via `cli.py`, run modes and terminal telemetry via `modes.py`, keyboard via pynput, no Qt). Both load `settings.json` and the active keymap templates through `app.load_user_config()`. The GUI was developed on the `ctlGUI` branch and merged into `master` on 2026-12-05.
 
 ## Architecture
 
@@ -18,14 +18,17 @@ key events (Flight tab)    apply_held + frame TX  telemetry dict       (gamepad 
 30Hz QTimer -> widgets     @ negotiated rate      link-alive flag      ffplay = subprocess
 ```
 
-Display and control are fully decoupled. Qt drives keyboard input directly (no pynput in the GUI path); gamepad uses pygame. Video uses ffplay (hardware-accelerated SDL2 window, separate from the main window). Telemetry is shown in the Flight tab.
+The command-line version replaces the Qt main thread with startup menus, a pynput keyboard listener and a terminal status line; the sender, monitor and gamepad threads are the same.
+
+Display and control are fully decoupled. In the GUI, Qt drives keyboard input directly (no pynput in the GUI path); gamepad uses pygame. Video uses ffplay (hardware-accelerated SDL2 window, separate from the main window). Telemetry is shown in the Flight tab.
 
 ## Package Structure
 
 ```
 crsf_tx/
   __init__.py        — package metadata, __version__
-  __main__.py        — entry point (python -m crsf_tx → GUI)
+  __main__.py        — entry point (python -m crsf_tx → GUI, --cli → command line)
+  cli_entry.py       — command-line entry point (also the crsf_sender-cli build script)
   config.py          — all user-tunable settings + key bindings + derived constants
   crsf_protocol.py   — CRSF wire protocol + telemetry frame parsers. Zero deps.
   channel_state.py   — thread-safe RC channel state + ramp accumulator
@@ -33,9 +36,9 @@ crsf_tx/
   control.py         — input handling, apply_held, send loop, dispatch_action
   gamepad.py         — gamepad/joystick input via pygame
   viewer.py          — ffplay subprocess launcher + OpenHD registration
-  modes.py           — keyboard/gamepad/test/handshake modes (CLI fallback, unwired here)
-  cli.py             — interactive startup menus (CLI fallback, unwired here)
-  app.py             — main() (CLI) and main_gui() (GUI) wiring
+  modes.py           — command-line run modes (keyboard/gamepad/test/handshake) + terminal telemetry
+  cli.py             — command-line startup menus
+  app.py             — main() (CLI), main_gui() (GUI), load_user_config() (shared)
   settings.py        — settings.json load/apply/save (curated config overrides + ui-state)
   gui/
     __init__.py      — GUI subpackage
@@ -60,7 +63,7 @@ Each feature has a design spec (`specs/`, the why and what) and an implementatio
 | 2026-07-01 | `specs/2026-07-01-crsf_sender-design.md` | `plans/2026-07-01-crsf_sender.md` | Smooth stick ramping + custom key bindings |
 | 2026-07-01 | `specs/2026-07-01-gamepad-design.md` | `plans/2026-07-01-gamepad.md` | Gamepad input via pygame, mapping, deadzone |
 | 2026-07-02 | `specs/2026-07-02-crsf_sender-separation-design.md` | `plans/2026-07-02-crsf_sender-separation.md` | Split from the `the original project` repo: control only, no OpenCV/YOLO |
-| 2026-07-06/07 | `specs/2026-07-06-ctlgui-design.md` | `plans/2026-07-07-ctlgui.md` | `ctlGUI` branch: PySide6 single-window GUI, settings, keymap templates |
+| 2026-07-06/07 | `specs/2026-07-06-ctlgui-design.md` | `plans/2026-07-07-ctlgui.md` | PySide6 single-window GUI, settings, keymap templates (built on `ctlGUI`, merged 2026-12-05) |
 
 ## Running
 
@@ -69,7 +72,7 @@ pip install pyserial pynput pygame PySide6
 python run.py
 ```
 
-`python run.py` (or `python -m crsf_tx`) opens the GUI. Persistence: `settings.json` and `keymaps/<kind>/<name>.json`, both next to the executable (repo root in dev). Both are tracked in git on this branch (along with `crsf_sender.spec`) so a fresh clone restores the owner's working state; commit changes to them deliberately.
+`python run.py` (or `python -m crsf_tx`) opens the GUI; add `--cli` for the command-line version (`run.py --cli` does not install PySide6). `build.bat`/`build.sh` produce both `dist/crsf_sender` (windowed GUI) and `dist/crsf_sender-cli` (console, PySide6 excluded). Persistence: `settings.json` and `keymaps/<kind>/<name>.json`, both next to the executable (repo root in dev). Both are tracked in git (along with `crsf_sender.spec`, the GUI build spec) so a fresh clone restores the owner's working state; commit changes to them deliberately.
 
 ## Key Configuration (crsf_tx/config.py)
 
@@ -101,7 +104,7 @@ python -m pytest tests/ -v
 ## Dependencies
 
 - `pyserial` — serial communication with ESP32
-- `pynput` — keyboard input (legacy CLI path only; the GUI's `crsf_tx/gui/key_capture.py` drives keys via Qt directly, no pynput)
+- `pynput` — keyboard input (command-line version only; the GUI's `crsf_tx/gui/key_capture.py` drives keys via Qt directly, no pynput)
 - `pygame` — gamepad input
 - `PySide6` — GUI window, widgets, QThread workers
 - `ffmpeg` + `ffplay` (optional) — video display; run `python get_ffmpeg.py` to download, or place in project root

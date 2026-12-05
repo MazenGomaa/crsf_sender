@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build standalone executable with PyInstaller (--onedir)
-# Output: dist/crsf_sender/crsf_sender
+# Output: dist/crsf_sender/crsf_sender          (GUI, windowed)
+#         dist/crsf_sender-cli/crsf_sender-cli  (command-line version, console)
 # Requires: pip install pyinstaller
 #
 # Linux notes before running:
@@ -32,5 +33,18 @@ python3 -m PyInstaller \
     --name crsf_sender \
     crsf_tx/__main__.py
 
+# Command-line version: console build, no Qt.
+python3 -m PyInstaller \
+    --onedir \
+    --console \
+    --hidden-import pynput.keyboard._xorg \
+    --hidden-import pynput.mouse._xorg \
+    --hidden-import pygame \
+    --exclude-module PySide6 \
+    $EXTRA_DATA \
+    --name crsf_sender-cli \
+    crsf_tx/cli_entry.py
+
 echo ""
-echo "Done. Run: dist/crsf_sender/crsf_sender"
+echo "Done. GUI: dist/crsf_sender/crsf_sender"
+echo "      CLI: dist/crsf_sender-cli/crsf_sender-cli"
