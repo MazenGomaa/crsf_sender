@@ -10,7 +10,7 @@ The existing action grammar in `control.py` gains one new action type (`axis_ram
 
 ## Constraints
 
-- New branch `crsf_sender` from `master`. Do not modify `master` or `the original GUI`.
+- New branch `crsf_sender` from `master`. Do not modify `master`.
 - CLI app only (no PySide6 dependency).
 - Zero performance impact on the 250Hz send loop.
 - Existing action types (`axis_hold`, `axis_ramp`, `set`, `toggle`, `center`, `quit`) continue to work unchanged.
@@ -186,7 +186,7 @@ The existing Phase 3 auto-center for `axis_hold` channels (snap to center) remai
 - `serial_link.py` — no serial changes
 - `video/` — no detection changes
 - `modes.py`, `cli.py`, `app.py` — no changes
-- `master` and `the original GUI` branches — not touched
+- `master` branch — not touched
 
 ## 6. Tests
 

@@ -216,7 +216,7 @@ reported in the log panel and ignored — defaults stay; never a crash.
    enforce the same constraints as `_validate_binding` before a row is
    accepted.
 
-## Known pitfalls carried over from the original GUI (fresh code, learned lessons)
+## Known pitfalls (learned lessons)
 
 1. Ignore `isAutoRepeat()` on press AND release, else held sticks flutter.
 2. Focus-loss failsafe: clear held, center axes, keep throttle.

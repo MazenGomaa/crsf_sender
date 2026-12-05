@@ -1,7 +1,7 @@
 """workers — QThread wrappers so slow serial work never blocks the GUI.
 
 Opening the port + ESP32 reset + handshake takes several seconds; done on the
-GUI thread it would freeze the window (the original GUI pitfall #4). On any failure
+GUI thread it would freeze the window. On any failure
 the worker cleans up its own ser/monitor before emitting `failed`.
 """
 

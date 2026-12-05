@@ -2,7 +2,7 @@
 
 State machine: SETUP (toolbar live, nothing running) -> CONNECTING
 (ConnectWorker QThread) -> FLIGHT (sender thread + optional poller/viewer).
-Teardown order in _disconnect() follows the the original GUI pitfalls: stop timers,
+Teardown order in _disconnect() is deliberate: stop timers,
 deactivate keys, set stop_event, join threads, stop monitor/viewer,
 processEvents, safe-shutdown frames, close port.
 """
@@ -527,7 +527,7 @@ class MainWindow(FlightKeyMixin, QMainWindow):
             self._worker.wait(10000)
         self._disconnect()
         # Restore real streams so anything printing after the widget dies
-        # doesn't crash (the original GUI pitfall #8).
+        # doesn't crash.
         sys.stdout = sys.__stdout__
         sys.stderr = sys.__stderr__
         event.accept()

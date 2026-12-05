@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- New branch `crsf_sender` from `master`. Do not modify `master` or `the original GUI`.
+- New branch `crsf_sender` from `master`. Do not modify `master`.
 - CLI app only — no PySide6 dependency.
 - Existing action types (`axis_hold`, `axis_ramp`, `set`, `toggle`, `center`, `quit`) must continue to work unchanged.
 - All 16 CRSF channels (1-16) are addressable in key bindings.

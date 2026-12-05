@@ -24,7 +24,7 @@ New file: `crsf_tx/gamepad.py` — contains `GamepadPoller` class and all pygame
 
 ## Constraints
 
-- Continue on the `crsf_sender` branch. Do not modify `master` or `the original GUI`.
+- Continue on the `crsf_sender` branch.
 - CLI app only — no PySide6 dependency.
 - pygame is the gamepad library. Import is guarded — if pygame is not installed and the user selects gamepad mode, print an error and exit (same pattern as the pynput check for keyboard mode).
 - Keyboard mode continues to work unchanged.

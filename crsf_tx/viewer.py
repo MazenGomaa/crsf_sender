@@ -121,7 +121,7 @@ def classify_source(source):
 
 
 # ---------------------------------------------------------------------------
-# OpenHD ground-station registration (ported from the original project video/openhd.py)
+# OpenHD ground-station registration
 # ---------------------------------------------------------------------------
 
 def detect_ground_ip():

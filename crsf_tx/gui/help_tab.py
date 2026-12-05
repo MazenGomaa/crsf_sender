@@ -54,8 +54,8 @@ separate ffplay window shows live video from a camera or the drone's stream.</p>
 
 <h2>Flight tab</h2>
 <p>One row per channel: name, live bar (µs 988–2012, center 1500), current
-value, and which keyboard keys / gamepad controls drive it. Colors match
-the original project: <span style="color:#e74c3c">Roll</span>,
+value, and which keyboard keys / gamepad controls drive it. Colors:
+<span style="color:#e74c3c">Roll</span>,
 <span style="color:#2ecc71">Pitch</span>,
 <span style="color:#e67e22">Throttle</span>,
 <span style="color:#3498db">Yaw</span>,

@@ -1,7 +1,7 @@
 """key_capture — Qt key events to binding names, plus the flight key mixin.
 
 The name strings match pynput's (config.KEY_BINDINGS keys) so keymap profiles
-stay portable with the CLI on master. Unlike the original GUI's hardcoded table, this
+stay portable with the CLI on master. Rather than a hardcoded table, this
 maps dynamically: any printable key via event.text(), specials via SPECIAL_KEYS
 — required because ctlGUI users can bind arbitrary keys in the editor.
 """

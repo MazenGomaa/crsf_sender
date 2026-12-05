@@ -82,9 +82,8 @@ Each feature has a design spec (`specs/`, the why and what) and an implementatio
 
 | Date | Spec | Plan | What it covers |
 |---|---|---|---|
-| 2026-07-01 | `specs/2026-07-01-crsf_sender-design.md` | `plans/2026-07-01-crsf_sender.md` | Smooth stick ramping + custom key bindings |
+| 2026-07-01 | `specs/2026-07-01-stick-ramping-design.md` | `plans/2026-07-01-stick-ramping.md` | Smooth stick ramping + custom key bindings |
 | 2026-07-01 | `specs/2026-07-01-gamepad-design.md` | `plans/2026-07-01-gamepad.md` | Gamepad input via pygame, mapping, deadzone |
-| 2026-07-02 | `specs/2026-07-02-crsf_sender-separation-design.md` | `plans/2026-07-02-crsf_sender-separation.md` | Split from the `the original project` repo: control only, no OpenCV/YOLO |
 | 2026-07-06/07 | `specs/2026-07-06-ctlgui-design.md` | `plans/2026-07-07-ctlgui.md` | PySide6 single-window GUI, settings, keymap templates (built on `ctlGUI`, merged 2026-12-05) |
 | 2026-12-05 | `specs/2026-12-05-gui-cli-merge-design.md` | none | Merge into `master`: keep the command-line version as `--cli`, shared config, two builds, MIT license |
 

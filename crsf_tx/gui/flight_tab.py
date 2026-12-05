@@ -23,7 +23,7 @@ CHANNEL_LABELS = {
     13: "AUX9", 14: "AUX10", 15: "AUX11", 16: "AUX12",
 }
 
-# Same palette as the original GUI's channel_bars.py: primary sticks get their own
+# Primary sticks get their own
 # color, every AUX channel shares purple.
 CHANNEL_COLORS = {
     1: "#e74c3c",   # Roll
