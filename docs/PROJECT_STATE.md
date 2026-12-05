@@ -48,4 +48,4 @@ If the owner reports build or command-line problems, check these first.
 | 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted; repo made private |
 | 2026-12-05 | Privacy rules added to CLAUDE.md. History rewritten and force-pushed: local user path removed, old placeholder author email replaced by the GitHub noreply address. Old clones must be re-cloned |
 | 2026-12-05 | Repo made public again; README note on how it was built; project marked finished |
-| 2026-12-05 | Renamed to `crsf_sender` (repo, app name, build outputs, `crsf_sender.spec`); all mentions of the predecessor project removed from the files, including its split-off design spec and plan |
+| 2026-12-05 | Renamed to `crsf_sender` (repo, app name, build outputs, `crsf_sender.spec`); all mentions of the predecessor project removed from the files, including its split-off design spec and plan. History rewritten and force-pushed so no commit mentions it either. Old clones must be re-cloned |
