@@ -11,3 +11,24 @@ bin/ffplay*
 graphify-out/
 dist/
 build/
+
+# Privacy: secrets, Claude/tool files, IDE files (see CLAUDE.md "Privacy rules")
+.env
+.env.*
+!.env.example
+secrets.h
+local.properties
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+*.pfx
+.claude/
+.venv/
+venv/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

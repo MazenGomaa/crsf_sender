@@ -4,6 +4,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Project state lives in `docs/PROJECT_STATE.md`.** Read it at the start of a session and update it (then commit and push) at the end. Keep project state there, not only in Claude's local memory, so the repo and every copy of it carry it.
 
+## Privacy rules (apply to every commit and every push)
+
+Never commit, in any file, commit message or branch:
+
+1. Secrets: API/bot tokens, passwords, keys, keystores (.jks/.keystore), certificates, .env files, Wi-Fi credentials. Secrets live only in an ignored file (e.g. secrets.h, .env, local.properties) with a committed `*.example` copy holding placeholders. Not in docs, plans, logs or test files either.
+2. The owner's personal email. Commits must use the GitHub noreply address: check `git config user.email` ends in `@users.noreply.github.com` before the first commit of a session. Teammates' emails stay out of files.
+3. Local machine details: Windows user folder paths (`C:\Users\<name>\...`, `/c/Users/<name>/...`), PC name and model, OS details, tracebacks with full paths. Use repo-relative paths in docs.
+4. Device identifiers: phone model, serial numbers (instruments, USB, VISA strings), unit UIDs, MAC/IP addresses.
+5. Phone numbers, home address, or other personal data of anyone.
+6. Claude and tool files: `.claude/` (settings, memory), session notes, chat logs. In a public repo CLAUDE.md is committed only if the owner says so. Ask the owner before adding Claude co-author lines in a repo they say had no AI involved.
+7. Build outputs and caches (`*.pyc`, `__pycache__`, `build/`, `.pio/`, `Debug/`, `Release/`, IDE files): they carry local paths. Keep `.gitignore` covering them and the secrets files.
+
+Before every push (and before any repo goes public) check what is leaving:
+
+- `git log @{u}..HEAD --format='%h %an <%ae> | %cn <%ce>'` and `git diff @{u}..HEAD` (for a first push or a new branch, check all of it).
+- Scan with `git grep -nIiE "users[/\\\\][a-z]+|@gmail|password *=|token *=|api[_-]?key|BEGIN .*PRIVATE KEY|\+[0-9]{2} ?[0-9]{3}"` over the current files, and the same with `git log -p` over the commits being pushed.
+- Any hit: stop, show the owner, do not push. Going public needs a full-history scan of every branch and tag first.
+
+If a secret was ever pushed: tell the owner at once; the fix is to revoke/rotate it, then clean history (with the owner's OK).
+
 ## Project Overview
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.

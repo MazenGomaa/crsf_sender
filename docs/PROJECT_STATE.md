@@ -31,8 +31,8 @@ If the owner reports build or command-line problems, check these first.
 
 ## Local setup notes
 
-- The working copy lives at `Desktop\Projects\crsf_sender`. It moved
-  there from `Desktop\carrr\crsf_sender` on 2026-12-04. A check after
+- On the owner's machine the working copy lives in `Desktop\Projects\crsf_sender`.
+  It moved there from `Desktop\carrr\crsf_sender` on 2026-12-04. A check after
   the move found no broken paths.
 - The sibling repo `..\the original project` (branches `master`, `the original GUI`) is the project
   crsf_sender was split from. `plans/2026-07-02-crsf_sender-separation.md` refers
