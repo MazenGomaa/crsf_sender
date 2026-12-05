@@ -47,3 +47,4 @@ If the owner reports build or command-line problems, check these first.
 | 2026-07-06/07 | PySide6 GUI designed and built on the `ctlGUI` branch |
 | 2026-12-04 | Working copy moved into `Desktop\Projects` |
 | 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted; repo made private |
+| 2026-12-05 | Privacy rules added to CLAUDE.md. History rewritten and force-pushed: local user path removed, old `crsf_sender.local` author email replaced by the GitHub noreply address. Old clones must be re-cloned |
