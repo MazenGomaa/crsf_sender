@@ -96,3 +96,45 @@ def main():
             except Exception:
                 pass
         print("\nStopped.")
+
+
+def main_gui():
+    """GUI entrypoint (ctlGUI branch): settings + templates, then the window."""
+    _winmm = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            _winmm = ctypes.windll.winmm
+            _winmm.timeBeginPeriod(1)   # 1 ms timer resolution for sender pacing
+        except Exception:
+            pass
+
+    from PySide6.QtWidgets import QApplication
+    from . import settings
+    from .gui import templates
+    from .gui.main_window import MainWindow
+
+    data = settings.load()
+    settings.apply(data)
+    kb_name = data.get("active_keyboard_template")
+    if kb_name and kb_name != templates.BUILTIN:
+        kb = templates.load_template(templates.KEYBOARD, kb_name)
+        if kb:
+            templates.apply_keyboard(kb)
+    gp_name = data.get("active_gamepad_template")
+    if gp_name and gp_name != templates.BUILTIN:
+        gp = templates.load_template(templates.GAMEPAD, gp_name)
+        if gp:
+            templates.apply_gamepad(gp)
+
+    app = QApplication(sys.argv)
+    window = MainWindow(data)
+    window.show()
+    rc = app.exec()
+
+    if _winmm is not None:
+        try:
+            _winmm.timeEndPeriod(1)
+        except Exception:
+            pass
+    sys.exit(rc)

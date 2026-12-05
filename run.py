@@ -8,6 +8,7 @@ REQUIRED = {
     "serial": "pyserial",
     "pynput": "pynput",
     "pygame": "pygame",
+    "PySide6": "PySide6",
 }
 
 missing = []
@@ -24,9 +25,9 @@ if missing:
     )
     print()
 
-from crsf_tx.app import main
+from crsf_tx.app import main_gui
 
 try:
-    main()
+    main_gui()
 except KeyboardInterrupt:
     print("\nCancelled.")

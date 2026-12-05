@@ -8,3 +8,6 @@ ffplay.exe
 ffplay
 bin/ffmpeg*
 bin/ffplay*
+graphify-out/
+dist/
+build/

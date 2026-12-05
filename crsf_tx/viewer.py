@@ -254,6 +254,44 @@ class StreamViewer:
         if not self._stop.is_set():
             self._stop.set()
 
+    @staticmethod
+    def _camera_commands(ffmpeg, ffplay, device, w, h):
+        """Build the ffmpeg capture + ffplay display commands for a camera.
+
+        Both ends need low-latency flags: without them ffplay probes and
+        buffers the pipe with defaults, which shows up as ~1s of lag. The
+        stream format is declared explicitly (-f nut) so probing can be
+        near-zero, and setpts=0 renders each frame the moment it arrives."""
+        if sys.platform == "win32":
+            capture_args = ["-f", "dshow",
+                            "-rtbufsize", "16M",
+                            "-video_size", f"{w}x{h}",
+                            "-framerate", "30",
+                            "-i", f"video={device}"]
+        else:
+            capture_args = ["-f", "v4l2",
+                            "-video_size", f"{w}x{h}",
+                            "-framerate", "30",
+                            "-i", device]
+
+        ffmpeg_cmd = [
+            ffmpeg, "-hide_banner", "-loglevel", "warning",
+            "-fflags", "nobuffer",
+        ] + capture_args + [
+            "-c:v", "rawvideo", "-pix_fmt", "yuv420p",
+            "-flush_packets", "1",
+            "-f", "nut", "pipe:1",
+        ]
+        ffplay_cmd = [
+            ffplay, "-hide_banner", "-loglevel", "warning",
+            "-window_title", "crsf_sender",
+            "-fflags", "nobuffer", "-flags", "low_delay",
+            "-probesize", "32", "-analyzeduration", "0",
+            "-vf", "setpts=0",
+            "-framedrop", "-f", "nut", "-i", "pipe:0",
+        ]
+        return ffmpeg_cmd, ffplay_cmd
+
     def _start_camera(self, ffplay):
         """Camera: ffmpeg captures+decodes dshow/v4l2, pipes NUT to ffplay."""
         ffmpeg = find_ffmpeg()
@@ -266,28 +304,8 @@ class StreamViewer:
             device = device[4:]
         w, h = config.STREAM_DISPLAY_WIDTH, config.STREAM_DISPLAY_HEIGHT
 
-        if sys.platform == "win32":
-            capture_args = ["-f", "dshow",
-                            "-video_size", f"{w}x{h}",
-                            "-framerate", "30",
-                            "-i", f"video={device}"]
-        else:
-            capture_args = ["-f", "v4l2",
-                            "-video_size", f"{w}x{h}",
-                            "-framerate", "30",
-                            "-i", device]
-
-        ffmpeg_cmd = [
-            ffmpeg, "-hide_banner", "-loglevel", "warning",
-        ] + capture_args + [
-            "-c:v", "rawvideo", "-pix_fmt", "yuv420p",
-            "-f", "nut", "pipe:1",
-        ]
-        ffplay_cmd = [
-            ffplay, "-hide_banner", "-loglevel", "warning",
-            "-window_title", "crsf_sender",
-            "-framedrop", "-i", "pipe:0",
-        ]
+        ffmpeg_cmd, ffplay_cmd = self._camera_commands(ffmpeg, ffplay,
+                                                       device, w, h)
 
         print(f"[Viewer] Opening camera via ffmpeg→ffplay ({w}x{h}): {device}")
         self._feeder = subprocess.Popen(

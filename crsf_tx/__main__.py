@@ -1,9 +1,6 @@
-"""Entrypoint: `python -m crsf_tx`."""
+"""Entrypoint: `python -m crsf_tx` (ctlGUI branch: opens the GUI)."""
 
-from .app import main
+from crsf_tx.app import main_gui
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("\nCancelled.")
+    main_gui()
