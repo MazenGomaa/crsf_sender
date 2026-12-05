@@ -2,7 +2,12 @@
 
 **Date:** 2026-07-06
 **Branch:** `ctlGUI`
-**Status:** Approved design, pending implementation plan
+**Status:** Implemented. Merged into `master` on 2026-12-05 and the `ctlGUI` branch deleted.
+
+> **Update 2026-12-05:** the "GUI-only branch" and "no CLI maintenance" scope
+> below no longer holds. On merge the command-line version was wired back in
+> as `--cli` next to the GUI; see `2026-12-05-gui-cli-merge-design.md`. The
+> rest of this document is kept as the original design record.
 
 ## Motivation
 

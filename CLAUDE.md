@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.
 
-Two front ends over one core: the GUI (default, a single PySide6 window) and the command-line version (`--cli`: terminal menus via `cli.py`, run modes and terminal telemetry via `modes.py`, keyboard via pynput, no Qt). Both load `settings.json` and the active keymap templates through `app.load_user_config()`. The GUI was developed on the `ctlGUI` branch and merged into `master` on 2026-12-05.
+Two front ends over one core: the GUI (default, a single PySide6 window) and the command-line version (`--cli`: terminal menus via `cli.py`, run modes and terminal telemetry via `modes.py`, keyboard via pynput, no Qt). Both load `settings.json` and the active keymap templates through `app.load_user_config()`. The GUI was developed on the `ctlGUI` branch, merged into `master` on 2026-12-05, and the branch deleted; `master` is the only branch. The repo is public on GitHub under the MIT license.
 
 ## Architecture
 
@@ -64,6 +64,7 @@ Each feature has a design spec (`specs/`, the why and what) and an implementatio
 | 2026-07-01 | `specs/2026-07-01-gamepad-design.md` | `plans/2026-07-01-gamepad.md` | Gamepad input via pygame, mapping, deadzone |
 | 2026-07-02 | `specs/2026-07-02-crsf_sender-separation-design.md` | `plans/2026-07-02-crsf_sender-separation.md` | Split from the `the original project` repo: control only, no OpenCV/YOLO |
 | 2026-07-06/07 | `specs/2026-07-06-ctlgui-design.md` | `plans/2026-07-07-ctlgui.md` | PySide6 single-window GUI, settings, keymap templates (built on `ctlGUI`, merged 2026-12-05) |
+| 2026-12-05 | `specs/2026-12-05-gui-cli-merge-design.md` | none | Merge into `master`: keep the command-line version as `--cli`, shared config, two builds, MIT license |
 
 ## Running
 

@@ -150,6 +150,12 @@ This builds two executables:
 
 If `ffmpeg.exe` and `ffplay.exe` are in the project root, they are bundled into both automatically.
 
+## Documentation
+
+- In-app **Help** tab: the user reference for every control, setting and acronym.
+- `docs/superpowers/specs/`: design records, one per feature (stick ramping and key bindings, gamepad, the split from the original project, the GUI, and the GUI + command-line merge).
+- `docs/superpowers/plans/`: the step-by-step implementation plans that went with them.
+
 ## Tests
 
 ```bash
