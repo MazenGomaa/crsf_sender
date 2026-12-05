@@ -1,0 +1,48 @@
+# Project state
+
+Last updated: 2026-12-05. Update this file at the end of every work session.
+
+## Where things stand
+
+- **Branches:** `master` is the only branch. The `ctlGUI` branch (the PySide6 GUI)
+  was merged into `master` on 2026-12-05 and deleted locally and on GitHub.
+- **Repository:** github.com/MazenGomaa/crsf_sender, public, MIT license
+  (`LICENSE`, copyright Mazen Gomaa).
+- **Front ends:** the GUI is the default (`python run.py`, `python -m crsf_tx`).
+  The command-line version is kept on purpose (the owner asked for it) and runs
+  with `--cli`. Design: `specs/2026-12-05-gui-cli-merge-design.md`.
+- **Tracked personal files:** the owner's `settings.json` (last port COM16),
+  `keymaps/keyboard/test1.json` and `crsf_sender.spec` are deliberately in git so
+  a fresh clone restores the working setup. Commit changes to them on purpose.
+- **Tests:** 106 pass (`python -m pytest tests/ -v`). The GUI tests need PySide6
+  installed; without it 9 test files fail to load. On the owner's laptop
+  PySide6 was installed into the global Python 3.14 on 2026-12-05 for this.
+
+## Not verified yet
+
+1. **The command-line version on real hardware.** Checked only up to the port
+   scan ("No serial ports found", no module plugged in).
+2. **The two-executable build.** `build.bat` / `build.sh` now make
+   `dist/crsf_sender` (windowed GUI) and `dist/crsf_sender-cli` (console, no
+   PySide6). Neither build script has been run since that change.
+
+If the owner reports build or command-line problems, check these first.
+
+## Local setup notes
+
+- The working copy lives at `Desktop\Projects\crsf_sender`. It moved
+  there from `Desktop\carrr\crsf_sender` on 2026-12-04. A check after
+  the move found no broken paths.
+- The sibling repo `..\the original project` (branches `master`, `the original GUI`) is the project
+  crsf_sender was split from. `plans/2026-07-02-crsf_sender-separation.md` refers
+  to it by that relative path, which still resolves.
+
+## History
+
+| Date | What happened |
+|---|---|
+| 2026-07-01 | Smooth stick ramping, custom key bindings, gamepad input |
+| 2026-07-02 | Split from `the original project`: control only, no OpenCV/YOLO |
+| 2026-07-06/07 | PySide6 GUI designed and built on the `ctlGUI` branch |
+| 2026-12-04 | Working copy moved into `Desktop\Projects` |
+| 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted |

@@ -153,6 +153,7 @@ If `ffmpeg.exe` and `ffplay.exe` are in the project root, they are bundled into 
 ## Documentation
 
 - In-app **Help** tab: the user reference for every control, setting and acronym.
+- `docs/PROJECT_STATE.md`: where the project stands, what is not verified yet, and a short history.
 - `docs/superpowers/specs/`: design records, one per feature (stick ramping and key bindings, gamepad, the split from the original project, the GUI, and the GUI + command-line merge).
 - `docs/superpowers/plans/`: the step-by-step implementation plans that went with them.
 

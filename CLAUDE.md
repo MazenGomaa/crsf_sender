@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Project state lives in `docs/PROJECT_STATE.md`.** Read it at the start of a session and update it (then commit and push) at the end. Keep project state there, not only in Claude's local memory, so the repo and every copy of it carry it.
+
 ## Project Overview
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.
