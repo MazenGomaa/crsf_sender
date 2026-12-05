@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Standalone laptop-based drone RC control: keyboard/gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional ffplay video viewer for drones with cameras. No detection, no OpenCV, no YOLO.
 
-Two front ends over one core: the GUI (default, a single PySide6 window) and the command-line version (`--cli`: terminal menus via `cli.py`, run modes and terminal telemetry via `modes.py`, keyboard via pynput, no Qt). Both load `settings.json` and the active keymap templates through `app.load_user_config()`. The GUI was developed on the `ctlGUI` branch, merged into `master` on 2026-12-05, and the branch deleted; `master` is the only branch. The repo is public on GitHub under the MIT license.
+Two front ends over one core: the GUI (default, a single PySide6 window) and the command-line version (`--cli`: terminal menus via `cli.py`, run modes and terminal telemetry via `modes.py`, keyboard via pynput, no Qt). Both load `settings.json` and the active keymap templates through `app.load_user_config()`. The GUI was developed on the `ctlGUI` branch, merged into `master` on 2026-12-05, and the branch deleted; `master` is the only branch. The repo is private on GitHub; the code is under the MIT license.
 
 ## Architecture
 

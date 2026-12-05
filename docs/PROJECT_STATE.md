@@ -6,7 +6,8 @@ Last updated: 2026-12-05. Update this file at the end of every work session.
 
 - **Branches:** `master` is the only branch. The `ctlGUI` branch (the PySide6 GUI)
   was merged into `master` on 2026-12-05 and deleted locally and on GitHub.
-- **Repository:** github.com/MazenGomaa/crsf_sender, public, MIT license
+- **Repository:** github.com/MazenGomaa/crsf_sender, private (made private again
+  on 2026-12-05, after being public), MIT license
   (`LICENSE`, copyright Mazen Gomaa).
 - **Front ends:** the GUI is the default (`python run.py`, `python -m crsf_tx`).
   The command-line version is kept on purpose (the owner asked for it) and runs
@@ -45,4 +46,4 @@ If the owner reports build or command-line problems, check these first.
 | 2026-07-02 | Split from `the original project`: control only, no OpenCV/YOLO |
 | 2026-07-06/07 | PySide6 GUI designed and built on the `ctlGUI` branch |
 | 2026-12-04 | Working copy moved into `Desktop\Projects` |
-| 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted |
+| 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted; repo made private |
