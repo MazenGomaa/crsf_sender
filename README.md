@@ -1,6 +1,8 @@
 # crsf_sender
 
-> **Note:** This project was built by [Claude](https://claude.com/claude-code) (Anthropic's Claude Code), working iteratively with the project owner across design, implementation, review, and fixes.
+> **Note:** This project was built by [Claude](https://claude.com/claude-code) (Anthropic's Claude Code), working iteratively with the project owner across design, implementation, review, and fixes, feel free to add your own tests and verification.
+
+**Status:** finished (2026-12-05). No further work is planned. Some parts were never tested on real hardware; see "Not verified" in [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md).
 
 Standalone laptop-based RC control app: keyboard or gamepad input drives a CRSF transmitter via an ESP32 ExpressLRS module over serial. Optional hardware-accelerated video viewer (ffplay) for control with cameras.
 

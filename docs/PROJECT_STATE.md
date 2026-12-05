@@ -4,10 +4,13 @@ Last updated: 2026-12-05. Update this file at the end of every work session.
 
 ## Where things stand
 
+- **Status: finished** (2026-12-05). The owner has closed the project; no
+  further work is planned. Reopen it only if the owner asks.
 - **Branches:** `master` is the only branch. The `ctlGUI` branch (the PySide6 GUI)
   was merged into `master` on 2026-12-05 and deleted locally and on GitHub.
-- **Repository:** github.com/MazenGomaa/crsf_sender, private (made private again
-  on 2026-12-05, after being public), MIT license
+- **Repository:** github.com/MazenGomaa/crsf_sender, public (made public again on
+  2026-12-05 after the history cleanup; `CLAUDE.md` stays committed by the
+  owner's choice), MIT license
   (`LICENSE`, copyright Mazen Gomaa).
 - **Front ends:** the GUI is the default (`python run.py`, `python -m crsf_tx`).
   The command-line version is kept on purpose (the owner asked for it) and runs
@@ -19,7 +22,7 @@ Last updated: 2026-12-05. Update this file at the end of every work session.
   installed; without it 9 test files fail to load. On the owner's laptop
   PySide6 was installed into the global Python 3.14 on 2026-12-05 for this.
 
-## Not verified yet
+## Not verified
 
 1. **The command-line version on real hardware.** Checked only up to the port
    scan ("No serial ports found", no module plugged in).
@@ -48,3 +51,4 @@ If the owner reports build or command-line problems, check these first.
 | 2026-12-04 | Working copy moved into `Desktop\Projects` |
 | 2026-12-05 | `ctlGUI` merged into `master`, command-line version kept as `--cli`, MIT license added, branch deleted; repo made private |
 | 2026-12-05 | Privacy rules added to CLAUDE.md. History rewritten and force-pushed: local user path removed, old `crsf_sender.local` author email replaced by the GitHub noreply address. Old clones must be re-cloned |
+| 2026-12-05 | Repo made public again; README note on how it was built; project marked finished |
